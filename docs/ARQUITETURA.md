@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 0.9.0 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 0.10.0 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz

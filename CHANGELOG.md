@@ -10,6 +10,21 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Instalador pelo GitHub**: workflow `.github/workflows/instalador.yml` (Actions > Instalador
+  (Windows) > Run workflow) monta `Jarvis-Setup-<versao>.exe` e publica na aba Releases.
+  Versão do pacote: 0.10.0.
+- **Poderes novos, todos opcionais e desligados por padrão** (aba Permissões):
+  - **Pesquisar e ler a internet**: `search_web` (resultados com fonte) e `read_webpage` (texto da
+    página, em partes). Antes o Jarvis só abria o navegador e não via o conteúdo das páginas.
+  - **Controlar o navegador** (`browser_open/read/click/type/press/scroll/close`, via Playwright
+    com o Edge ou Chrome do computador): janela visível, enviar/comprar/pagar/apagar pedem
+    confirmação, senhas e cartões não são digitados. Instalação: `python -m pip install playwright`.
+  - **Baixar arquivos** (`download_file`): confirmação a cada download, só para Downloads, nunca
+    programas ou scripts.
+  - **Executar comandos** (`run_command`): confirmação com o comando exato a cada execução,
+    lista de comandos sempre recusados, sem chaves de API no ambiente.
+  - Guarda de rede (`tools/net_guard.py`): só internet pública, inclusive nos redirecionamentos.
+
 - **Guia do Jarvis** em `docs/guia/index.html`: passo a passo interativo para quem não programa,
   do download até a primeira conversa (instalação, aviso do Windows, chave grátis, primeira
   configuração, permissões, o que pedir e o que fazer se algo der errado).
@@ -20,6 +35,13 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   local com Whisper, Ollama e Piper).
 - Log detalhado ao rodar pelo código: o que a pessoa disse, o que o Jarvis respondeu e cada ação
   com argumentos, resultado e tempo (`JARVIS_LOG_DETALHADO`).
+
+### Alterado
+
+- A permissão **Abrir sites e pesquisar** agora se chama **Pesquisar e ler a internet** e também
+  libera a leitura de páginas (só leitura).
+- Testes que usavam `run_command` como exemplo de "ação que não existe" passaram a usar
+  `format_disk`, porque `run_command` agora existe (atrás da permissão **Executar comandos**).
 
 ### Corrigido
 

@@ -56,6 +56,7 @@ for pacote in (
     "pypdf",
     "docx",
     "openpyxl",
+    "playwright",
 ):
     try:
         d, b, h = collect_all(pacote)

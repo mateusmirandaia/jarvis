@@ -21,6 +21,19 @@ EXPECTED_NAMES = [
     # web
     "open_website",
     "web_search",
+    "read_webpage",
+    "search_web",
+    # navegador controlado
+    "browser_open",
+    "browser_read",
+    "browser_click",
+    "browser_type",
+    "browser_press",
+    "browser_scroll",
+    "browser_close",
+    # download e comandos
+    "download_file",
+    "run_command",
     # files
     "create_folder",
     "list_folder",
@@ -94,7 +107,7 @@ def test_get_nome_valido(registry: ToolRegistry) -> None:
     assert isinstance(func(), str)
 
 
-@pytest.mark.parametrize("nome", ["rm_rf", "run_command", "", "CURRENT_TIME", "__init__"])
+@pytest.mark.parametrize("nome", ["rm_rf", "format_disk", "", "CURRENT_TIME", "__init__"])
 def test_get_nome_invalido_retorna_none(registry: ToolRegistry, nome: str) -> None:
     assert registry.get(nome) is None
 

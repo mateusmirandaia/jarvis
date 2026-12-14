@@ -1,0 +1,71 @@
+name: Instalador (Windows)
+
+# Monta o instalador Jarvis-Setup-<versao>.exe num Windows do GitHub.
+# Como usar: aba Actions > "Instalador (Windows)" > Run workflow.
+# Se marcar "publicar_release", o .exe tambem vai para a aba Releases (download direto).
+on:
+  workflow_dispatch:
+    inputs:
+      publicar_release:
+        description: "Publicar o .exe na aba Releases (download direto, sem zip)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    name: Montar o instalador
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar o Inno Setup 6 (se faltar)
+        shell: pwsh
+        run: |
+          $achou = (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -or
+            (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -or
+            (Test-Path "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          if (-not $achou) { choco install innosetup --yes --no-progress }
+
+      - name: Montar o instalador
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Python python
+
+      - name: Descobrir a versao
+        id: versao
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pyproject.toml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          "versao=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Guardar o instalador (aba da execucao)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Setup-${{ steps.versao.outputs.versao }}
+          path: |
+            dist/Jarvis-Setup-*.exe
+            dist/Jarvis-Setup-*.exe.sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar na aba Releases
+        if: ${{ inputs.publicar_release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ steps.versao.outputs.versao }}
+        run: |
+          $tag = "v$env:VERSAO-build${{ github.run_number }}"
+          gh release create $tag `
+            "dist/Jarvis-Setup-$env:VERSAO.exe" `
+            "dist/Jarvis-Setup-$env:VERSAO.exe.sha256.txt" `
+            --target ${{ github.sha }} `
+            --title "Jarvis $env:VERSAO (build ${{ github.run_number }})" `
+            --notes "Instalador montado automaticamente a partir do commit ${{ github.sha }}. Confira o SHA-256 no arquivo .sha256.txt."

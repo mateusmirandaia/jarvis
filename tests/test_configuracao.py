@@ -398,7 +398,7 @@ def test_estado_config_sem_chave(pastas: dict[str, Path]) -> None:
         "chave_final": "",
     }
     assert estado["fonte_voz"] == "google"
-    assert estado["versao"] == "0.9.0"
+    assert estado["versao"] == "0.10.0"
     assert estado["pasta_config"] == str(pastas["usuario"])
     assert [v["id"] for v in estado["vozes"]] == list(vozes.IDS)
     assert set(estado) >= {

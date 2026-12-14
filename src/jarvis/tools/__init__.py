@@ -8,6 +8,7 @@ Antes de rodar, cada acao confere as permissoes ATUAIS (lidas na hora da chamada
 
 from __future__ import annotations
 
+import atexit
 import functools
 import logging
 from collections.abc import Callable, Mapping
@@ -17,8 +18,12 @@ from typing import Any
 from jarvis.config import Settings
 from jarvis.errors import safe_tool
 from jarvis.logging_setup import registrar_segredos
+from jarvis.os_integration import windows
 from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
+from jarvis.tools.browser_tools import BrowserTools
+from jarvis.tools.command_tools import CommandTools
+from jarvis.tools.download_tools import DownloadTools
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
@@ -30,7 +35,20 @@ logger = logging.getLogger(__name__)
 __all__ = ["ToolRegistry", "confirm_timeout_for"]
 
 # Acoes que esperam o senhor clicar numa janela ganham mais tempo.
-SLOW_TOOLS = frozenset({"delete_to_trash"})
+SLOW_TOOLS = frozenset(
+    {
+        "delete_to_trash",
+        # navegador (abre o Edge, carrega paginas e pode esperar um "sim"), download e comandos
+        "browser_open",
+        "browser_read",
+        "browser_click",
+        "browser_type",
+        "browser_press",
+        "browser_scroll",
+        "download_file",
+        "run_command",
+    }
+)
 
 # A janela de confirmacao fecha sozinha esta folga ANTES de o Jarvis desistir de esperar.
 # Assim um clique atrasado em "Sim" nunca apaga nada depois que a IA ja ouviu "falhou".
@@ -120,10 +138,23 @@ class ToolRegistry:
         files = FileTools(
             self._guard, confirm=confirm, confirm_timeout_s=confirm_timeout_for(settings)
         )
+        prazo_janela = confirm_timeout_for(settings)
+
+        def confirmar(titulo: str, mensagem: str) -> bool:
+            """Janela Sim/Nao (ou a confirmacao injetada em testes). Fora do Windows: nao."""
+            if confirm is not None:
+                return confirm(titulo, mensagem)
+            return windows.confirm_dialog(titulo, mensagem, timeout_s=prazo_janela)
+
+        self._navegador = BrowserTools(confirm=confirmar)
+        atexit.register(self._navegador.fechar_tudo)
         providers: tuple[Any, ...] = (
             SystemTools(),
             self._apps,
             WebTools(),
+            self._navegador,
+            DownloadTools(self._guard, confirm=confirmar),
+            CommandTools(self._guard, confirm=confirmar),
             files,
             OfficeTools(self._guard),
         )
@@ -147,7 +178,7 @@ class ToolRegistry:
 
     @property
     def functions(self) -> list[Callable[..., str]]:
-        """Funcoes embrulhadas, na ordem: system, apps, web, files."""
+        """Funcoes embrulhadas (system, apps, web, navegador, download, comandos, files)."""
         return list(self._tools.values())
 
     @property

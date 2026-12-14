@@ -386,7 +386,7 @@ def test_live_emite_on_tool_false_quando_falha(
 ) -> None:
     observer = _ObservadorNovo()
     assistant = _live(tmp_path, observer)
-    asyncio.run(assistant._execute("run_command", {"cmd": "del"}))  # nao permitida
+    asyncio.run(assistant._execute("format_disk", {"cmd": "del"}))  # nao permitida
     asyncio.run(assistant._execute("current_time", {"inventado": 1}))  # vira "ERRO:"
     monkeypatch.setattr(assistant.registry, "timeout_for", lambda name, settings: 0.05)
     monkeypatch.setattr(assistant.registry, "get", lambda name: lambda: time.sleep(0.5) or "ok")
@@ -398,7 +398,7 @@ def test_live_emite_on_tool_false_quando_falha(
     monkeypatch.setattr(assistant.registry, "get", lambda name: quebra)
     asyncio.run(assistant._execute("quebrada", {}))  # excecao fora do safe_tool
     assert _tools(observer) == [
-        ("run_command", False),
+        ("format_disk", False),
         ("current_time", False),
         ("lenta", False),
         ("quebrada", False),

@@ -258,14 +258,18 @@ reiniciar.
 | **Arquivos: Ler e gravar** | O de cima, mais criar pastas, criar arquivos de texto e documentos do Word, mover, renomear e copiar. Nunca sobrescreve nada. |
 | **Arquivos: Ler, gravar e excluir** | O de cima, mais mandar arquivos para a Lixeira. **Mesmo assim ele sempre pergunta antes de apagar**, numa janela em que só o seu clique vale. |
 | **Abrir e fechar programas** | Abrir, listar e fechar aplicativos. |
-| **Abrir sites e pesquisar** | Abrir endereços e pesquisar no Google. |
+| **Pesquisar e ler a internet** | Abrir sites, pesquisar e **ler o texto das páginas** para resumir (só leitura, sem abrir o navegador). Só acessa sites públicos, nunca a sua rede local. |
+| **Controlar o navegador** | Navegar, clicar e preencher formulários numa janela do Edge que você vê. **Enviar, comprar, pagar e apagar sempre pedem o seu sim**, numa janela. Ele não digita senhas nem dados de cartão. Precisa de `python -m pip install playwright` quando roda pelo código. |
+| **Baixar arquivos** | Baixar arquivos da internet para a pasta Downloads, com o seu sim a cada download. Nunca baixa programas, scripts nem atalhos. |
+| **Executar comandos (avançado)** | Rodar um comando no PowerShell. Você vê o **comando exato** numa janela e aprova cada um. Comandos perigosos (formatar disco, firewall, usuários, serviços, Defender, comandos escondidos ou codificados) são recusados mesmo com o seu sim. |
 | **Preparar e-mails** | Deixar um e-mail pronto no seu programa de e-mail. **Ele nunca envia**: quem clica em Enviar é você. |
 | **Outros discos** | Mexer fora das suas pastas pessoais (por exemplo no disco `D:` ou num pendrive). Desligado, ele só mexe na sua pasta de usuário (Área de Trabalho, Documentos, Downloads...) e no OneDrive. |
 
 E tem o que fica **sempre bloqueado**, sem chave para ligar: arquivos de chave e senha
 (como o `.env`), as pastas do Windows, Arquivos de Programas e ProgramData, a raiz dos discos,
-a pasta do próprio Jarvis e das configurações dele, terminal, PowerShell, Prompt de Comando,
-Editor de Registro, executáveis, scripts e pastas de rede.
+a pasta do próprio Jarvis e das configurações dele, Editor de Registro, executáveis, scripts
+e pastas de rede. O terminal só existe pela permissão **Executar comandos**, sempre com a sua
+confirmação.
 
 > **Privacidade:** quando o Jarvis lê um arquivo para você, o texto dele vai para o Google
 > (é assim que a IA entende o conteúdo). Não peça para ele ler documentos que você não quer

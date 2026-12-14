@@ -24,6 +24,9 @@ DESLIGADO = {
     "arquivos": "nenhum",
     "apps": False,
     "internet": False,
+    "navegador": False,
+    "downloads": False,
+    "comandos": False,
     "email": False,
     "outros_drives": False,
 }
@@ -31,6 +34,9 @@ TUDO = {
     "arquivos": "ler_gravar_excluir",
     "apps": True,
     "internet": True,
+    "navegador": True,
+    "downloads": True,
+    "comandos": True,
     "email": True,
     "outros_drives": True,
 }
@@ -43,6 +49,17 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "close_app": ("apps", True),
     "open_website": ("internet", True),
     "web_search": ("internet", True),
+    "read_webpage": ("internet", True),
+    "search_web": ("internet", True),
+    "browser_open": ("navegador", True),
+    "browser_read": ("navegador", True),
+    "browser_click": ("navegador", True),
+    "browser_type": ("navegador", True),
+    "browser_press": ("navegador", True),
+    "browser_scroll": ("navegador", True),
+    "browser_close": ("navegador", True),
+    "download_file": ("downloads", True),
+    "run_command": ("comandos", True),
     "draft_email": ("email", True),
     "list_folder": ("arquivos", "ler"),
     "find_file": ("arquivos", "ler"),
@@ -169,7 +186,9 @@ def test_cada_nivel_de_arquivos(nivel: str) -> None:
         assert not permissoes.permitido(ferramenta, {**DESLIGADO, "arquivos": nivel})
 
 
-@pytest.mark.parametrize("categoria", ["apps", "internet", "email"])
+@pytest.mark.parametrize(
+    "categoria", ["apps", "internet", "navegador", "downloads", "comandos", "email"]
+)
 def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
     ligado = {**DESLIGADO, categoria: True}
     for ferramenta, exigencia in CONTRATO.items():
@@ -183,7 +202,7 @@ def test_outros_drives_nao_libera_ferramenta_nenhuma() -> None:
 
 
 @pytest.mark.parametrize(
-    "ferramenta", ["run_command", "powershell", "", "CURRENT_TIME", "__init__", None, 3]
+    "ferramenta", ["format_disk", "powershell", "", "CURRENT_TIME", "__init__", None, 3]
 )
 def test_ferramenta_desconhecida_bloqueada_mesmo_com_tudo_ligado(ferramenta: Any) -> None:
     assert permissoes.permitido(ferramenta, TUDO) is False
@@ -543,7 +562,7 @@ def test_permissoes_estado(prefs: Path) -> None:
     estado = _api().permissoes_estado()
     assert estado["ok"] is True and estado["permissoes"] == DESLIGADO
     assert [n["id"] for n in estado["niveis"]] == list(permissoes.NIVEIS_ARQUIVOS)
-    assert [c["id"] for c in estado["chaves"]] == ["apps", "internet", "email", "outros_drives"]
+    assert [c["id"] for c in estado["chaves"]] == list(permissoes.CHAVES_BOOL)
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]
     assert "Mesmo assim ele sempre pergunta antes de apagar" in excluir

@@ -28,12 +28,23 @@ from jarvis.tools.security import MSG_OUTROS_DRIVES as MSG_OUTROS_DRIVES
 CHAVE_ARQUIVOS = "arquivos"
 CHAVE_APPS = "apps"
 CHAVE_INTERNET = "internet"
+CHAVE_NAVEGADOR = "navegador"
+CHAVE_DOWNLOADS = "downloads"
+CHAVE_COMANDOS = "comandos"
 CHAVE_EMAIL = "email"
 CHAVE_OUTROS_DRIVES = "outros_drives"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
-CHAVES_BOOL: tuple[str, ...] = (CHAVE_APPS, CHAVE_INTERNET, CHAVE_EMAIL, CHAVE_OUTROS_DRIVES)
+CHAVES_BOOL: tuple[str, ...] = (
+    CHAVE_APPS,
+    CHAVE_INTERNET,
+    CHAVE_NAVEGADOR,
+    CHAVE_DOWNLOADS,
+    CHAVE_COMANDOS,
+    CHAVE_EMAIL,
+    CHAVE_OUTROS_DRIVES,
+)
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
 PADRAO: Mapping[str, Any] = types.MappingProxyType(
@@ -41,6 +52,9 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_ARQUIVOS: "nenhum",
         CHAVE_APPS: False,
         CHAVE_INTERNET: False,
+        CHAVE_NAVEGADOR: False,
+        CHAVE_DOWNLOADS: False,
+        CHAVE_COMANDOS: False,
         CHAVE_EMAIL: False,
         CHAVE_OUTROS_DRIVES: False,
     }
@@ -62,6 +76,20 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         # internet
         "open_website": (CHAVE_INTERNET, True),
         "web_search": (CHAVE_INTERNET, True),
+        "read_webpage": (CHAVE_INTERNET, True),
+        "search_web": (CHAVE_INTERNET, True),
+        # navegador controlado (clicar e preencher; enviar/comprar pedem confirmacao)
+        "browser_open": (CHAVE_NAVEGADOR, True),
+        "browser_read": (CHAVE_NAVEGADOR, True),
+        "browser_click": (CHAVE_NAVEGADOR, True),
+        "browser_type": (CHAVE_NAVEGADOR, True),
+        "browser_press": (CHAVE_NAVEGADOR, True),
+        "browser_scroll": (CHAVE_NAVEGADOR, True),
+        "browser_close": (CHAVE_NAVEGADOR, True),
+        # baixar arquivos (confirmacao a cada download)
+        "download_file": (CHAVE_DOWNLOADS, True),
+        # comandos no computador (confirmacao a cada comando)
+        "run_command": (CHAVE_COMANDOS, True),
         # e-mail (so prepara; nunca envia)
         "draft_email": (CHAVE_EMAIL, True),
         # arquivos: ler
@@ -88,6 +116,17 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "close_app": "fechar programas",
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",
+        "read_webpage": "ler páginas da internet",
+        "search_web": "pesquisar na internet",
+        "browser_open": "controlar o navegador",
+        "browser_read": "controlar o navegador",
+        "browser_click": "controlar o navegador",
+        "browser_type": "controlar o navegador",
+        "browser_press": "controlar o navegador",
+        "browser_scroll": "controlar o navegador",
+        "browser_close": "controlar o navegador",
+        "download_file": "baixar arquivos",
+        "run_command": "executar comandos",
         "draft_email": "preparar e-mails",
         "list_folder": "ver o que tem nas pastas",
         "find_file": "procurar arquivos",
@@ -131,7 +170,25 @@ ROTULOS_ARQUIVOS: Mapping[str, str] = types.MappingProxyType(
 DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
     {
         CHAVE_APPS: ("Abrir e fechar programas", "Abre, fecha e lista os programas pelo nome."),
-        CHAVE_INTERNET: ("Abrir sites e pesquisar", "Abre sites e faz pesquisas no navegador."),
+        CHAVE_INTERNET: (
+            "Pesquisar e ler a internet",
+            "Abre sites, pesquisa e lê o texto das páginas para resumir. Só leitura.",
+        ),
+        CHAVE_NAVEGADOR: (
+            "Controlar o navegador",
+            "Navega, clica e preenche formulários numa janela que você vê. "
+            "Enviar, comprar e apagar sempre pedem o seu sim. Não digita senhas.",
+        ),
+        CHAVE_DOWNLOADS: (
+            "Baixar arquivos",
+            "Baixa arquivos da internet para a pasta Downloads, com o seu sim a cada download. "
+            "Nunca baixa programas.",
+        ),
+        CHAVE_COMANDOS: (
+            "Executar comandos (avançado)",
+            "Roda comandos no computador. Você vê o comando exato e aprova cada um. "
+            "Comandos perigosos são sempre recusados.",
+        ),
         CHAVE_EMAIL: (
             "Preparar e-mails",
             "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você.",
@@ -149,7 +206,8 @@ SEMPRE_BLOQUEADO: tuple[str, ...] = (
     "ProgramData",
     "Raiz dos discos (como C:\\)",
     "A pasta do próprio Jarvis e das configurações dele",
-    "Terminal, PowerShell, Prompt de Comando, Regedit, executáveis e scripts",
+    "Regedit, executáveis e scripts (o terminal só pela permissão Executar comandos)",
+    "Comandos que formatam discos, mexem em firewall, usuários, serviços ou no Defender",
     "Pastas de rede",
 )
 

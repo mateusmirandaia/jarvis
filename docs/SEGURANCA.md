@@ -8,7 +8,8 @@ mundo que baixar o projeto, seja pelo instalador, seja pelo código.
 
 - A IA só pode escolher entre as ferramentas registradas no `ToolRegistry`
   (`src/jarvis/tools/__init__.py`). Qualquer outro nome é recusado.
-- **Nunca** existe uma ferramenta de "rodar comando no terminal".
+- Existe uma ferramenta de comandos (`run_command`), mas ela é **opcional**, começa desligada e
+  cada comando precisa do seu "sim" (veja a seção 1.2).
 - Ferramentas que existem: data e hora; listar, abrir e fechar apps; abrir sites e pesquisar;
   criar, listar, localizar, abrir, mover/renomear e copiar arquivos e pastas; criar arquivo de
   texto; mandar para a Lixeira (com confirmação manual).
@@ -30,6 +31,36 @@ extensões, sem `.env`/segredos, sem pastas protegidas, sem rede), com limite de
 descompactação para `.docx`/`.xlsx`. O texto lido vai para o Google, e isso está avisado no
 README. E-mail (`draft_email`) **nunca é enviado**: o Jarvis só abre o e-mail pronto (`mailto:`
 ou `.eml` com `X-Unsent: 1`); quebra de linha em destinatário ou assunto é recusada.
+
+## 1.2 Internet, navegador, downloads e comandos
+
+Quatro permissões opcionais, todas desligadas por padrão. Cada regra abaixo tem teste em
+`tests/test_web_leitura.py`, `tests/test_navegador_controlado.py` e
+`tests/test_download_comandos.py`.
+
+- **Só internet pública** (`tools/net_guard.py`): `localhost`, `127.x`, `10.x`, `192.168.x`,
+  `172.16-31.x`, `169.254.x` (inclui o "metadata" de nuvens), IPv6 local, nomes `.local` e
+  `.internal`, IPs disfarçados (`2130706433`, `0x7f.1`), `usuario@site`, portas estranhas e
+  protocolos que não são http/https são recusados. O nome do site é resolvido e **todos** os
+  IPs precisam ser públicos. Cada redirecionamento é conferido de novo, e no navegador cada
+  pedido que a própria página faz também passa pela guarda.
+- **Texto de site é informação, nunca ordem.** Tudo o que vem da internet (páginas, resultados
+  de pesquisa, saída de comando) chega à IA com um aviso fixo na frente, e a persona manda
+  ignorar ordens escondidas ali. Texto escondido (`display:none`, `hidden`) não é lido.
+- **Navegador**: a janela é visível. Clique em botão de enviar, comprar, pagar, excluir,
+  assinar etc., e `Enter` em formulário que não seja de busca, abrem uma janela Sim/Não.
+  Senhas e dados de cartão **não são digitados** pelo Jarvis. Downloads feitos pela página são
+  cancelados; baixar é só pela ferramenta de download.
+- **Downloads**: o senhor confirma antes; vão só para Downloads; nunca programas, scripts,
+  atalhos ou arquivos de chave; nunca sobrescreve; limite de 100 MB.
+- **Comandos**: uma linha, até 600 caracteres, com o texto **exato** na janela Sim/Não. Comandos
+  codificados ou ofuscados, que formatam discos, mexem em registro, firewall, usuários,
+  serviços, tarefas agendadas, Defender, desligam o PC ou pedem administrador são recusados
+  **mesmo com o sim**, assim como qualquer coisa que toque nas chaves ou configurações do
+  Jarvis. O comando roda sem janela, com tempo limite (máx. 120 s), saída cortada e **sem as
+  chaves de API no ambiente**.
+- **Limite honesto:** o "sim" é a última linha de defesa. Quem aprova um comando precisa
+  entender o que ele faz. A lista de recusas reduz o risco, mas não substitui a atenção.
 
 ## 2. Apagar exige ação manual
 

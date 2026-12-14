@@ -352,6 +352,9 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "arquivos": "nenhum",
         "apps": False,
         "internet": False,
+        "navegador": False,
+        "downloads": False,
+        "comandos": False,
         "email": False,
         "outros_drives": False,
     }
