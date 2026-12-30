@@ -9,7 +9,7 @@ Arquivos envolvidos (pasta `packaging/`):
 | Arquivo | O que faz |
 |---|---|
 | `jarvis_entry.py` | Ponto de entrada do executável (chama a mesma CLI do comando `jarvis`). |
-| `jarvis.spec` | Receita do PyInstaller: pasta "onedir", sem console, com ícone, `orb.html`, visuais e amostras de voz. |
+| `jarvis.spec` | Receita do PyInstaller: pasta "onedir", sem console, com ícone, `orb.html`, visuais, Three.js (com a licença) e amostras de voz. |
 | `jarvis.iss` | Receita do Inno Setup 6: instalação por usuário, atalhos, desinstalador. |
 | `build.ps1` | Faz tudo: ambiente de build, PyInstaller, Inno Setup e SHA-256. |
 | `requirements-build.txt` | Versões exatas, com hash SHA-256, de tudo o que o build instala (`pip install --require-hashes`). Como regenerar está no cabeçalho do arquivo. |

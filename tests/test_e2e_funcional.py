@@ -117,14 +117,14 @@ def test_primeira_vez_ate_segunda_abertura(pastas: dict[str, Path]) -> None:
     assert api.testar_chave(f"  {CHAVE}\r\n") == {"ok": True, "mensagem": "Chave funcionando."}
     assert api.salvar_chave(CHAVE)["ok"] is True
     assert api.salvar_preferencias({"nome": "Ana Clara", "voz": "Kore", "fone": True})["ok"]
-    assert api.salvar_visual("aura") is True
+    assert api.salvar_visual("cerebro") is True
     assert api.concluir_configuracao() == {"ok": True, "mensagem": ""}
     assert ctrl.chamadas == ["iniciar"]
 
     # segunda abertura: nada para configurar, visual e voz lembrados
     depois = montar_config(_settings())
     assert depois["precisaConfigurar"] is False
-    assert depois["visual"] == "aura" and depois["primeiraVez"] is False
+    assert depois["visual"] == "cerebro" and depois["primeiraVez"] is False
     estado = depois["config"]
     assert estado["configurado"] is True and estado["voz"] == "Kore" and estado["fone"] is True
     assert estado["nome"] == "Ana Clara" and estado["chave_final"] == "…" + CHAVE[-4:]
@@ -208,14 +208,14 @@ def test_preferencias_estragadas_nao_derrubam(pastas: dict[str, Path], bruto: by
     from jarvis.ui.orb_window import montar_config
 
     assert montar_config(s)["visual"] == preferencias.VISUAL_PADRAO
-    assert preferencias.salvar_visual("reator") is True
-    assert preferencias.carregar()["visual"] == "reator"
+    assert preferencias.salvar_visual("esfera") is True
+    assert preferencias.carregar()["visual"] == "esfera"
 
 
 def test_preferencias_com_bom_nao_perdem_o_resto(pastas: dict[str, Path]) -> None:
     arquivo = pastas["usuario"] / "preferencias.json"
     arquivo.parent.mkdir(parents=True)
-    arquivo.write_bytes('\ufeff{"visual": "aura", "nome": "Zé", "configurado": true}'.encode())
+    arquivo.write_bytes('\ufeff{"visual": "cerebro", "nome": "Zé", "configurado": true}'.encode())
     assert preferencias.salvar_visual("mapa")
     assert preferencias.carregar() == {"visual": "mapa", "nome": "Zé", "configurado": True}
 
@@ -223,7 +223,7 @@ def test_preferencias_com_bom_nao_perdem_o_resto(pastas: dict[str, Path]) -> Non
 def test_preferencias_virou_pasta(pastas: dict[str, Path]) -> None:
     (pastas["usuario"] / "preferencias.json").mkdir(parents=True)
     assert preferencias.carregar() == {}
-    assert preferencias.salvar_visual("aura") is False
+    assert preferencias.salvar_visual("cerebro") is False
     api = _api()
     assert api.salvar_preferencias({"voz": "Kore"})["ok"] is False
     assert api.estado_config()["visual"] == preferencias.VISUAL_PADRAO
@@ -250,7 +250,7 @@ def test_appdata_ausente_no_windows(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         assert caminho == casa / "AppData" / "Roaming" / "Jarvis" / "preferencias.json"
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
     assert preferencias.caminho_preferencias().parent == tmp_path / "Roaming" / "Jarvis"
-    assert preferencias.salvar_visual("cortex") and preferencias.carregar()["visual"] == "cortex"
+    assert preferencias.salvar_visual("esfera") and preferencias.carregar()["visual"] == "esfera"
 
 
 # ------------------------------------------------------------------ nome

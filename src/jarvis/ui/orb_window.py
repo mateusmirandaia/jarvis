@@ -40,6 +40,8 @@ logger = logging.getLogger(__name__)
 UI_DIR = pasta_pacote() / "ui"  # congelado: sys._MEIPASS/jarvis/ui
 ORB_HTML = UI_DIR / "orb.html"
 VISUAIS_DIR = UI_DIR / "visuais"
+LIB_DIR = UI_DIR / "lib"
+LIBS = ("three.min.js", "base3d.js")  # nesta ordem: o base3d usa o Three.js
 ICON_FILE = UI_DIR / "jarvis.ico"
 
 WINDOW_SIZE = (1280, 760)
@@ -78,6 +80,7 @@ JS_MUSICA_VOLUME = "(function(){var v=document.querySelector('video');if(v){v.vo
 JS_MUSICA_PAUSA = "(function(){var v=document.querySelector('video');if(v){v.pause();}})()"
 
 MARCADOR_CONFIG = "/*JARVIS_CONFIG*/"
+MARCADOR_LIBS = "<!--JARVIS_LIBS-->"
 MARCADOR_VISUAIS = "<!--JARVIS_VISUAIS-->"
 _FIM_DE_SCRIPT = re.compile(r"</(script)", re.IGNORECASE)
 
@@ -128,6 +131,24 @@ def _json_para_script(valor: Any) -> str:
     return texto.replace("</", "<\\/").replace("<!--", "<\\u0021--")
 
 
+def _scripts_das_libs(pasta: Path) -> str:
+    """O Three.js e a base 3D como texto (``type="text/plain"``): o navegador nao executa.
+
+    O orb.html so roda esses blocos quando um visual 3D vai aparecer, depois que a tela de
+    inicio ja esta na tela. Sem algum arquivo, a janela usa o desenho de reserva em 2D.
+    """
+    blocos: list[str] = []
+    for nome in LIBS:
+        try:
+            codigo = (pasta / nome).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            logger.warning("nao consegui ler a biblioteca %s", nome, exc_info=True)
+            return ""
+        codigo = _FIM_DE_SCRIPT.sub(r"<\\/\1", codigo)
+        blocos.append(f'<script type="text/plain" data-lib="{nome}">\n{codigo}\n</script>')
+    return "\n".join(blocos)
+
+
 def _scripts_dos_visuais(pasta: Path) -> str:
     """Um ``<script>`` por ``visuais/*.js``, em ordem alfabetica do nome do arquivo."""
     try:
@@ -155,11 +176,12 @@ def montar_html(
     html_path: Path | None = None,
     visuais_dir: Path | None = None,
 ) -> str:
-    """Le o orb.html e injeta a configuracao e os visuais nos marcadores.
+    """Le o orb.html e injeta a configuracao, o Three.js e os visuais nos marcadores.
 
-    Substitui ``/*JARVIS_CONFIG*/`` por ``window.JARVIS_CONFIG = {...};`` e
-    ``<!--JARVIS_VISUAIS-->`` por um ``<script>`` para cada visual. Se um marcador nao existir,
-    o HTML segue sem aquela parte (e fica um aviso no log).
+    Substitui ``/*JARVIS_CONFIG*/`` por ``window.JARVIS_CONFIG = {...};``,
+    ``<!--JARVIS_LIBS-->`` pelas bibliotecas de ``ui/lib`` e ``<!--JARVIS_VISUAIS-->`` por um
+    ``<script>`` para cada visual. Se um marcador nao existir, o HTML segue sem aquela parte
+    (e fica um aviso no log). O WebView2 recusa paginas perto de 2 MB: um teste vigia o tamanho.
 
     Args:
         config: o objeto ``JARVIS_CONFIG`` (veja ``montar_config``).
@@ -175,6 +197,10 @@ def montar_html(
         pagina = pagina.replace(MARCADOR_CONFIG, injecao, 1)
     else:
         logger.warning("orb.html sem o marcador %s: configuracao nao injetada", MARCADOR_CONFIG)
+    if MARCADOR_LIBS in pagina:
+        pagina = pagina.replace(MARCADOR_LIBS, _scripts_das_libs(LIB_DIR), 1)
+    else:
+        logger.warning("orb.html sem o marcador %s: visuais 3D desligados", MARCADOR_LIBS)
     if MARCADOR_VISUAIS in pagina:
         scripts = _scripts_dos_visuais(visuais_dir or VISUAIS_DIR)
         pagina = pagina.replace(MARCADOR_VISUAIS, scripts, 1)

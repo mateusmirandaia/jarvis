@@ -3,6 +3,13 @@
 Tudo o que o Jarvis faz, como configurar e como pedir, com as telas de verdade. Serve para quem
 nunca programou.
 
+> ▶️ **Prefere vídeo?** [Aula no YouTube: Jarvis e API Key](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s), com a criação da chave grátis.
+>
+> **Novo na 1.1.0:** tela de início animada e [visuais novos em 3D](#10-visuais).
+>
+> **Novo na 1.0.4:** a conversa não cai mais a cada poucos minutos, ele lembra do assunto quando a
+> conexão volta e abre **jogos** pelo nome ("Abre o Elden Ring").
+>
 > **Novo na 1.0.3:** [palmas, modo Tony Stark](#12-palmas-modo-tony-stark): duas palmas e ele
 > te cumprimenta com música.
 >
@@ -25,6 +32,7 @@ nunca programou.
 12. [Palmas (modo Tony Stark)](#12-palmas-modo-tony-stark)
 13. [Segurança e privacidade](#13-segurança-e-privacidade)
 14. [Problemas comuns](#14-problemas-comuns)
+15. [Links e versões](#15-links-e-versões)
 
 ---
 
@@ -60,7 +68,7 @@ Na primeira abertura, um assistente de 6 passos deixa tudo pronto em poucos minu
 1. **Boas-vindas.** Clique em **Começar**.
 2. **Sua chave do Google:** clique em **Criar minha chave grátis** (abre o Google AI Studio),
    entre com a sua conta Google, clique em **Create API key**, copie a chave, cole no Jarvis e
-   clique em **Testar**.
+   clique em **Testar**. Em vídeo: [aula da chave no YouTube](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s).
 3. **Microfone:** fale "Oi, Jarvis" e veja a barra se mexer. Marque **Estou usando fone de
    ouvido** só se o som sai no fone.
 4. **Personalizar:** como ele deve te chamar, a voz (botão **Ouvir**) e o visual.
@@ -69,6 +77,12 @@ Na primeira abertura, um assistente de 6 passos deixa tudo pronto em poucos minu
 6. **Tudo pronto!** Clique em **Começar a usar** e experimente: "Jarvis, que horas são?"
 
 ## 4. A tela principal
+
+Ao abrir, aparece a tela de início por cerca de três segundos e meio, enquanto o visual carrega:
+
+![Tela de início](img/manual/14_abertura.png)
+
+Depois vem a tela principal:
 
 ![Tela principal numerada](img/manual/11_principal.png)
 
@@ -92,7 +106,7 @@ Fale normalmente, como falaria com uma pessoa. Cada grupo precisa da permissão 
 |---|---|---|
 | **Hora e data** | "Que horas são?" / "Que dia é hoje?" | sempre liberado |
 | **Como está o PC** | "Como está meu PC?" / "Por que o computador está lento?" / "Quanto de bateria eu tenho?" / "Tem espaço no disco?" | sempre liberado (só lê) |
-| **Programas** | "Abre a calculadora." / "Quais programas estão abertos?" / "Fecha o bloco de notas." | Abrir e fechar programas |
+| **Programas** | "Abre a calculadora." / "Abre o Elden Ring." / "Quais programas estão abertos?" / "Fecha o bloco de notas." | Abrir e fechar programas |
 | **Internet** | "Abre o youtube.com." / "Pesquisa receita de bolo de cenoura." / "Resume essa notícia: g1.globo.com/..." / "Pesquisa e me conta o que é o Pix Automático." | Abrir sites e pesquisar |
 | **Arquivos: ver e ler** | "O que tem na pasta Downloads?" / "Procura o arquivo orçamento nos documentos." / "Lê esse PDF para mim." | Arquivos: Só ler |
 | **Arquivos: criar e mudar** | "Cria uma pasta Projetos na área de trabalho." / "Move foto.jpg para a pasta Fotos." / "Cria um arquivo lista de compras com arroz e feijão." / "Transcreve esse texto num documento do Word." | Arquivos: Ler e gravar |
@@ -232,9 +246,22 @@ vale na hora e fica salva.
 
 ![Escolha do visual](img/manual/12_visuais.png)
 
-Galáxia Neural (padrão), Globo, Córtex Neural, Reator de Plasma, Holograma, Mapa Mental, Esfera
-Holográfica, Aura e Globo Cognitivo. Todos reagem à voz e mudam de cor com o estado (ouvindo,
-pensando, falando).
+| Visual | Como é |
+|---|---|
+| **Galáxia Neural** (padrão) | Uma galáxia que se fecha num cérebro e se abre de novo. |
+| **Globo Cognitivo** | Uma esfera de pontos com arcos de luz. É o mais limpo, sem painéis em volta. |
+| **Mapa Mental** | O Jarvis no centro e um ramo para cada coisa que ele faz. O ramo acende na hora. |
+| **Esfera Holográfica** | Uma esfera dourada com anéis girando, que dança com a voz. |
+| **Cérebro** | Um globo que vira um cérebro, com pensamentos correndo por dentro. |
+
+Todos reagem à voz e ao estado (ouvindo, pensando, falando) e acompanham o mouse de leve.
+
+- **Computador mais simples?** Não precisa mexer em nada: se ficar pesado, o Jarvis diminui a
+  qualidade sozinho.
+- **Prefere menos movimento?** Desligue os "Efeitos de animação" do Windows (Configurações >
+  Acessibilidade > Efeitos visuais) e abra o Jarvis de novo.
+- **Usava Córtex Neural, Reator de Plasma, Holograma ou Aura?** Eles saíram na 1.1.0. O Jarvis abre
+  na Galáxia Neural, e é só escolher outro.
 
 ## 11. Spotify
 
@@ -316,6 +343,29 @@ Detalhes: [SEGURANCA.md](SEGURANCA.md).
 | Qualquer outro problema | Engrenagem > **Sobre** > Logs > **Abrir pasta**: o erro completo fica registrado lá. |
 
 Lista completa: [README > Problemas comuns](../README.md#problemas-comuns).
+
+## 15. Links e versões
+
+| O quê | Link |
+|---|---|
+| ▶️ Aula em vídeo: Jarvis e API Key | [YouTube](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s) |
+| ⬇️ Baixar a última versão | [Releases](https://github.com/mateusmirandaia/jarvis/releases/latest) |
+| 🔑 Criar a chave grátis | [Google AI Studio](https://aistudio.google.com/apikey) |
+| 🗣️ Personagens, cores e som, com prints numerados | [Manual da 1.0.2](MANUAL-1.0.2.md) |
+| 🎵 Conectar o Spotify | [SPOTIFY.md](SPOTIFY.md) |
+| 🔒 Segurança | [SEGURANCA.md](SEGURANCA.md) |
+| 💬 Avisar um erro ou dar uma ideia | [Issues no GitHub](https://github.com/mateusmirandaia/jarvis/issues) |
+
+**O que chegou em cada versão**
+
+| Versão | Principais novidades |
+|---|---|
+| [1.1.0](NOVIDADES-1.1.0.md) | Tela de início, cinco visuais em 3D e modo leve para computador simples. Traz a 1.0.4: a conversa continua quando a conexão cai, e ele abre jogos pelo nome. |
+| [1.0.3](https://github.com/mateusmirandaia/jarvis/releases/tag/v1.0.3) | Palmas (modo Tony Stark), abrir com o Windows, "como está meu PC?" e chaves cifradas. |
+| [1.0.2](https://github.com/mateusmirandaia/jarvis/releases/tag/v1.0.2) | Personalidades com sotaque, personagens animados, Spotify por voz, cores do painel e anti-eco. |
+| [1.0.1](https://github.com/mateusmirandaia/jarvis/releases/tag/v1.0.1) | Idioma travado em português e modo ambiente barulhento. |
+| [1.0.0](https://github.com/mateusmirandaia/jarvis/releases/tag/v1.0.0) | Lembretes, anotações, volume e música, ler sites e PDFs, olhar a tela e botão de mudo. |
+| [0.9.0](https://github.com/mateusmirandaia/jarvis/releases/tag/v0.9.0) | Permissões, assistente de escritório (arquivos, Word e e-mail), guia e curso. |
 
 ---
 

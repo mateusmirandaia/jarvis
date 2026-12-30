@@ -18,13 +18,21 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 **Produzido por [Mateus Maia Miranda](https://github.com/mateusmirandaia)**, Engenheiro de
 Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagram.com/mateusmirandaia.ia/)).
 
-> ### 📖 [Manual completo do Jarvis](docs/MANUAL.md) · 🆕 [Novidades da 1.0.2 com prints](docs/MANUAL-1.0.2.md)
-> Tudo o que ele faz, como configurar e o que pedir, com as telas de verdade. Inclui as
-> personalidades com sotaque (Oxente IA e o Cão Caramelo), cores do painel e o **Spotify por voz**.
+## Comece por aqui
 
-**Por onde começar:**
-- Quer saber tudo o que ele faz? Leia o **[Manual completo](docs/MANUAL.md)**.
-- Nunca programou? Abra o **[Guia do Jarvis](docs/guia/index.html)**: do download até a primeira
+| Quero... | Onde |
+|---|---|
+| ⬇️ **Baixar o Jarvis** | [Última versão](https://github.com/mateusmirandaia/jarvis/releases/latest) (em **Assets**, o `Jarvis-Setup`) |
+| ▶️ **Ver em vídeo como criar a chave grátis** | [Aula no YouTube: Jarvis e API Key](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s) |
+| 📖 **Saber tudo o que ele faz** | [Manual completo](docs/MANUAL.md), com as telas de verdade |
+| 🗣️ **Conhecer os personagens com sotaque** | [Manual ilustrado](docs/MANUAL-1.0.2.md): Oxente IA, Cão Caramelo, Pão de Queijo e mais |
+| 🎵 **Usar o Spotify por voz** | [Passo a passo do Spotify](docs/SPOTIFY.md) |
+| 👏 **Ligar as palmas (modo Tony Stark)** | [Manual, seção 12](docs/MANUAL.md#12-palmas-modo-tony-stark) |
+| 🔒 **Entender a segurança** | [Segurança e privacidade](docs/SEGURANCA.md) |
+| 🆕 **Ver o que mudou** | [Novidades da 1.1.0](docs/NOVIDADES-1.1.0.md) e [todas as versões](CHANGELOG.md) |
+| 🛟 **Resolver um problema** | [Problemas comuns](#problemas-comuns) |
+
+- Nunca programou? O **[Guia do Jarvis](docs/guia/index.html)** vai do download até a primeira
   conversa, passo a passo.
 - Quer entender como ele funciona por dentro? Faça o curso
   **[Por dentro do Jarvis](docs/curso/index.html)**.
@@ -41,9 +49,9 @@ Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagr
   Depois, tudo muda pela **engrenagem** no canto de cima. Não precisa editar arquivo nenhum.
 - **8 vozes do Google** para escolher (com botão **Ouvir**) ou, se quiser, uma voz sua do
   ElevenLabs (opcional e paga).
-- **Janela animada com 9 visuais à escolha** (do orb original a um cérebro neural, um reator
-  de plasma, uma silhueta de luz e uma galáxia que vira cérebro): todos mudam quando ele está
-  ouvindo, pensando ou falando e pulsam no ritmo da voz dele. Veja [Visuais](#visuais).
+- **Janela animada com 5 visuais em 3D à escolha** (uma galáxia que vira cérebro, um globo, um
+  mapa mental, uma esfera holográfica e um cérebro): todos mudam quando ele está ouvindo,
+  pensando ou falando e pulsam no ritmo da voz dele. Veja [Visuais](#visuais).
 - **Modo texto** no terminal, para quem não tem microfone ou quer testar rápido.
 - **Executa ações no Windows** a partir de uma **lista fechada** de ferramentas:
   - dizer a data e a hora;
@@ -118,7 +126,7 @@ navegador, sem instalar nada.
 | Sistema | Windows 10 ou 11 (as ações no computador só funcionam no Windows) |
 | Microfone | qualquer um, inclusive o do notebook |
 | Fone de ouvido | **recomendado**: sem fone, o Jarvis pode ouvir a própria voz |
-| Chave do Gemini | grátis no [Google AI Studio](https://aistudio.google.com/apikey) (a janela do Jarvis mostra como criar) |
+| Chave do Gemini | grátis no [Google AI Studio](https://aistudio.google.com/apikey) (a janela do Jarvis mostra como criar; [veja em vídeo](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s)) |
 | Python | **só no caminho 2** (desenvolvedores): Python 3.12 |
 
 ## Instalação
@@ -236,7 +244,7 @@ Quando o Jarvis não encontra nenhuma chave do Google, a janela mostra um assist
 **6 passos**:
 
 1. **Boas-vindas.** Clique em **Começar**.
-2. **Sua chave do Google.** Clique em **Criar minha chave grátis** (abre o Google AI Studio no
+2. **Sua chave do Google** ([veja em vídeo](https://www.youtube.com/watch?v=6kpVYr9Lr00&t=14s)). Clique em **Criar minha chave grátis** (abre o Google AI Studio no
    navegador), entre com a sua conta Google, clique em **Create API key** e copie a chave.
    Volte, cole no campo e clique em **Testar**. Só dá para avançar com a chave funcionando.
 3. **Microfone.** Fale alguma coisa: a barra tem que se mexer. Marque **"Estou usando fone de
@@ -493,34 +501,40 @@ O que muda na prática:
 
 ## Visuais
 
-A janela do Jarvis tem **9 visuais**. Ele abre na **Galáxia Neural**; para usar outro,
+A janela do Jarvis tem **5 visuais em 3D**. Ele abre na **Galáxia Neural**; para usar outro,
 clique em **"Trocar visual"** (canto superior direito) ou em **Escolher visual** na engrenagem:
 aparece a tela **"Escolha o visual do Jarvis"**, com uma prévia animada de cada um. Clique no que
 preferir e ele fica salvo.
 
 | id | Nome | Como é |
 |---|---|---|
-| `galaxia` | Galáxia Neural (padrão) | Uma galáxia espiral de três braços (820 pontos) girando, que se fecha num cérebro com sinapses e impulsos brancos e depois se abre de novo em galáxia. |
-| `globo` | Globo | O orb original: uma esfera de partículas, simples e centralizada. |
-| `cortex` | Córtex Neural | Um cérebro visto de cima, feito de neurônios ligados, com sinapses disparando. |
-| `reator` | Reator de Plasma | Núcleo de energia com anéis girando e raios elétricos. |
-| `holograma` | Holograma | Cabeça em fatias de ressonância, com uma linha de varredura. |
-| `mapa` | Mapa Mental | O "JARVIS" no centro e ramos para voz, cérebro, ferramentas, arquivos e mais. |
-| `esfera` | Esfera Holográfica | Esfera dourada de meridianos girando, com um "olho" que respira. |
-| `aura` | Aura | Silhueta de cabeça e ombros feita de luz azul, com um núcleo dourado. |
-| `cerebro` | Globo Cognitivo | Um globo de 760 pontos (ciano e gelo) girando, que se transforma num cérebro (dois hemisférios e cerebelo, com sulcos), com ligações violeta e impulsos âmbar correndo, e volta a ser globo. |
+| `galaxia` | Galáxia Neural (padrão) | Uma galáxia espiral de três braços girando, que se fecha num cérebro com sinapses e depois se abre de novo em galáxia. |
+| `globo` | Globo Cognitivo | Esfera de pontos com ideias saltando em arcos de luz e um anel que acende com a fala. É o mais limpo, sem painéis em volta. |
+| `mapa` | Mapa Mental | O "JARVIS" no centro e ramos para voz, cérebro, ferramentas, arquivos e mais. O ramo acende conforme o que ele faz. |
+| `esfera` | Esfera Holográfica | Esfera dourada em camadas, com anéis girando e uma coroa que dança com a voz. |
+| `cerebro` | Cérebro | Um globo que vira um cérebro translúcido, com pensamentos correndo por dentro. |
+
+![Os cinco visuais na tela de escolha](docs/img/manual/12_visuais.png)
 
 A **Galáxia Neural** usa uma paleta própria, a `nuvem`, feita com as cores do ano de 2026:
 **Transformative Teal** (verde-azulado, cor do ano WGSN/Coloro 2026) nos pontos e
 **Cloud Dancer** (branco suave, cor do ano Pantone 2026) nas sinapses, nos impulsos e no texto.
 
-Os visuais com painel (todos menos o `globo` e o `aura`) mostram também a conversa, o volume
+Os visuais com painel (todos menos o `globo`) mostram também a conversa, o volume
 do microfone, a latência real até cada resposta e as ações executadas, com a hora.
 
-"Voltar" (ou a tecla Esc) fecha a tela de escolha sem mudar nada. Se um visual der erro, a
-janela cai sozinha no `globo`, o mais simples (sem mudar a sua escolha salva).
+"Voltar" (ou a tecla Esc) fecha a tela de escolha sem mudar nada. Se um visual der erro, ou
+se o computador não conseguir usar 3D, entra sozinha uma esfera simples no lugar (sem mudar a
+sua escolha salva).
 
-Tudo roda **sem internet**: os visuais são desenhados em Canvas, sem bibliotecas externas.
+**Feito para notebook comum:** a qualidade se ajusta sozinha (se os quadros por segundo caem, ele
+desenha menos pontos) e a opção "reduzir movimento" do Windows é respeitada.
+
+**Saíram na 1.1.0:** Córtex Neural, Reator de Plasma, Holograma e Aura. Quem usava um deles passa
+a abrir na Galáxia Neural. (A cor de painel "Aura" continua.)
+
+Tudo roda **sem internet**: os visuais usam o [Three.js](THIRD_PARTY.md) 0.159.0 (licença MIT), que
+vem junto, numa cópia local fixa.
 
 ## Onde ficam as configurações e os logs
 
@@ -674,7 +688,8 @@ jarvis/
 │   │   ├── orb.html          # a "casca": assistente, engrenagem, tela de escolha, painel
 │   │   ├── api_config.py     # funções que a janela pode chamar (lista fechada)
 │   │   ├── preferencias.py   # voz, nome, fone e visual (fora da pasta do projeto)
-│   │   ├── visuais/          # um .js por visual (galaxia, globo, cortex...) e rostos.js (personagens)
+│   │   ├── lib/              # Three.js (cópia local fixa), a licença dele e a base 3D
+│   │   ├── visuais/          # um .js por visual (galaxia, globo, mapa...) e rostos.js (personagens)
 │   │   ├── amostras/         # um .wav por voz do Google (botão "Ouvir")
 │   │   └── jarvis.ico        # ícone
 │   ├── tools/                # a LISTA FECHADA de ações
@@ -683,6 +698,7 @@ jarvis/
 │   │   ├── security.py       # PathGuard, pastas e processos protegidos, "outros discos"
 │   │   ├── system_tools.py   # data e hora
 │   │   ├── app_tools.py      # abrir, listar e fechar apps
+│   │   ├── atalhos_jogos.py  # achar jogos: Área de Trabalho, Steam, Epic e Ubisoft
 │   │   ├── web_tools.py      # sites e pesquisa
 │   │   ├── web_read.py       # ler e resumir páginas e PDFs da internet
 │   │   ├── net_guard.py      # só internet pública (contra ataques à rede de casa)
@@ -699,6 +715,7 @@ jarvis/
 │       ├── audio.py          # microfone e alto-falante (pyaudio)
 │       ├── buffer_fala.py    # pré-buffer para a voz não engasgar
 │       ├── live_assistant.py # modo voz (Gemini Live)
+│       ├── retomada.py       # continuar a conversa quando a conexão é trocada
 │       └── text_assistant.py # modo texto
 ├── packaging/                # instalador: PyInstaller (jarvis.spec), Inno Setup (jarvis.iss), build.ps1
 ├── scripts/
@@ -849,3 +866,5 @@ O que mudou em cada versão: [CHANGELOG.md](CHANGELOG.md). Diário de desenvolvi
 
 [MIT](LICENSE): uso livre. Pode usar, copiar, modificar, distribuir e até vender, para
 qualquer fim. A única condição é manter o aviso de copyright e a licença junto do código.
+
+O Jarvis traz o Three.js, também MIT: veja [THIRD_PARTY.md](THIRD_PARTY.md).

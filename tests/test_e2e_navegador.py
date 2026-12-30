@@ -425,16 +425,20 @@ def test_troca_dos_9_visuais_persiste_e_sem_erros(abrir: Any, pastas: dict[str, 
     m2 = abrir()
     nome = m2.texto("nome-visual")
     assert nome and nome != "—"
-    assert m2.pg.evaluate("document.body.dataset.paleta") in ("petroleo", "aurora", "aura")
+    assert m2.pg.evaluate("document.body.dataset.paleta") in ("petroleo", "aurora", "nuvem")
     _sem_erros(m2)
 
 
+@pytest.mark.parametrize("removido", ["antigo_removido", "cortex", "reator", "holograma", "aura"])
 def test_visual_salvo_que_nao_existe_mais_abre_o_padrao(
-    abrir: Any, pastas: dict[str, Path]
+    abrir: Any, pastas: dict[str, Path], removido: str
 ) -> None:
-    _configurar(pastas, visual="antigo_removido")
+    _configurar(pastas, visual=removido)
     m = abrir()
     assert m.texto("nome-visual") == "Galáxia Neural"
+    # a tela de inicio some sozinha e o visual 3D aparece
+    assert m.ate("!document.getElementById('splash')", 8000)
+    assert m.ate("document.getElementById('cena3d').style.visibility === 'visible'", 8000)
     _sem_erros(m)
 
 
@@ -577,7 +581,7 @@ def test_chave_recusada_mostra_aviso_e_atualizar(abrir: Any, pastas: dict[str, P
 
 
 def test_hud_com_centenas_de_falas_e_rajadas(abrir: Any, pastas: dict[str, Path]) -> None:
-    _configurar(pastas, visual="cortex")
+    _configurar(pastas, visual="esfera")
     m = abrir()
     for i in range(400):
         m.janela.on_transcript("voce" if i % 2 else "jarvis", f"fala {i} " + "palavra " * (i % 30))

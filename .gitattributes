@@ -1,0 +1,2 @@
+# Copia oficial do Three.js: sem trocar quebra de linha (um teste confere o SHA-256)
+src/jarvis/ui/lib/three.min.js -text

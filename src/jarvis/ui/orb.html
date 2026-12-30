@@ -68,7 +68,8 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   canvas { display: block; }
-  #cena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cena, #cena3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cena3d { visibility: hidden; } /* aparece quando o visual 3D desenha o primeiro quadro */
 
   button {
     font: inherit; color: inherit; cursor: pointer;
@@ -287,6 +288,35 @@
   #simples-legenda.visivel { opacity: 0.85; }
   #simples-legenda .quem { color: var(--destaque); margin-right: 6px; }
 
+  /* ---------- tela de início ---------- */
+  /* Só transform e opacity: continua lisa enquanto o visual carrega. */
+  #splash { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; background: radial-gradient(circle at 50% 42%, #0A2A2A 0%, #041012 58%); transition: opacity .6s ease; }
+  #splash.saindo { opacity: 0; pointer-events: none; }
+  #splash.saindo .orbe { transform: scale(1.35); }
+  #splash .orbe { position: relative; width: 220px; height: 220px; transition: transform .7s cubic-bezier(.3, 0, .2, 1); }
+  #splash .orbe > * { position: absolute; inset: 0; }
+  #splash .orbe .brilho { inset: -60px; border-radius: 50%; background: radial-gradient(circle, rgba(43,167,155,.5), rgba(43,167,155,.12) 42%, transparent 68%); animation: splash-respira 2.4s ease-in-out infinite; }
+  #splash .orbe .nucleo { inset: 72px; border-radius: 50%; background: radial-gradient(circle at 40% 34%, #F0EEE9 0%, #9FE3DA 22%, #2BA79B 52%, #0E4A48 100%); animation: splash-pulsa 2.4s ease-in-out infinite; }
+  #splash .orbe svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+  #splash .orbe .a { animation: splash-gira 9s linear infinite; } #splash .orbe .b { animation: splash-gira 6s linear infinite reverse; } #splash .orbe .c { animation: splash-gira 14s linear infinite; }
+  #splash .orbe .onda { inset: 60px; border: 1.5px solid #9FE3DA; border-radius: 50%; opacity: 0; animation: splash-onda 2.4s ease-out infinite; }
+  #splash .orbe .onda + .onda { animation-delay: 1.2s; }
+  #splash h1 { margin: 46px 0 0; font: 300 38px "Bahnschrift", "Segoe UI", sans-serif; color: #F0EEE9; display: flex; gap: .34em; }
+  #splash h1 i { font-style: normal; opacity: 0; transform: translateY(10px); animation: splash-letra .5s ease-out forwards; animation-delay: calc(var(--i) * 55ms); }
+  #splash h1 i.p { color: #2BA79B; margin: 0 -.16em; }
+  #splash .trilho { width: 300px; height: 3px; margin-top: 34px; border-radius: 2px; background: #12403D; overflow: hidden; }
+  #splash .trilho b { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #2BA79B, #F0EEE9); transform: scaleX(0); transform-origin: left; transition: transform 1.05s cubic-bezier(.4, 0, .3, 1); }
+  #splash .etapas { display: flex; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14px; color: #8FB8B2; }
+  #splash .etapas li { opacity: .45; transition: opacity .3s; } #splash .etapas li + li::before { content: "·"; margin-right: 10px; }
+  #splash .etapas li.agora, #splash .etapas li.feita { opacity: 1; } #splash .etapas li.agora { color: #F0EEE9; }
+  @keyframes splash-gira { to { transform: rotate(360deg); } }
+  @keyframes splash-respira { 50% { transform: scale(1.14); opacity: .75; } }
+  @keyframes splash-pulsa { 50% { transform: scale(1.07); } }
+  @keyframes splash-onda { 0% { opacity: .7; transform: scale(.7); } 100% { opacity: 0; transform: scale(2.1); } }
+  @keyframes splash-letra { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #splash .orbe *, #splash h1 i { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; } #splash .orbe .onda { display: none; } }
+  @media (max-width: 480px) { #splash h1 { font-size: 27px; } #splash .etapas { flex-direction: column; align-items: center; gap: 4px; } #splash .etapas li + li::before { content: none; } }
+
   /* ---------- tela de escolha ---------- */
   #escolha {
     position: absolute; inset: 0; z-index: 20; background: var(--vidro-forte);
@@ -300,11 +330,11 @@
   #btn-voltar { padding: 8px 16px; font-size: 13px; letter-spacing: 0.06em; display: flex; gap: 8px; align-items: center; }
   #btn-voltar:hover { border-color: var(--primaria); color: var(--primaria); }
   #btn-voltar svg { width: 14px; height: 14px; }
-  /* 9 cartoes: 5 por linha (5 + 4, a segunda linha centralizada) cabem sem rolar de
-     1280x760 ate o minimo 900x600. */
+  /* 5 cartoes: 3 + 2 (a segunda linha centralizada). A largura acompanha a altura da janela
+     para caber sem rolar de 1920x1080 ate o minimo 900x600. */
   #grade {
-    --cols: 5; --vao: 14px;
-    max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center;
+    --cols: 3; --vao: 14px;
+    max-width: clamp(720px, calc((100vh - 385px) * 2.3), 1240px); margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center;
     gap: var(--vao);
   }
   .cartao {
@@ -653,7 +683,9 @@
     aoRegistrar: null,
     registrar(def) {
       try {
-        if (!def || typeof def.id !== "string" || typeof def.criar !== "function") {
+        // criar3d: visual em Three.js; criar: visual em Canvas 2D (rostos)
+        const cria = def && (def.criar3d || def.criar);
+        if (!def || typeof def.id !== "string" || typeof cria !== "function") {
           console.error("Jarvis: visual invalido ignorado", def && def.id);
           return false;
         }
@@ -675,7 +707,62 @@
 </script>
 </head>
 <body data-paleta="petroleo" data-hud="false">
+<div id="splash" role="status" aria-label="Abrindo o Jarvis">
+  <div class="orbe" aria-hidden="true">
+    <div class="brilho"></div><div class="onda"></div><div class="onda"></div>
+    <svg class="c" viewBox="0 0 220 220"><circle cx="110" cy="110" r="106" stroke="#1E7F7A" stroke-width="1.5" stroke-dasharray="1 10"/></svg>
+    <svg class="a" viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" stroke="#12403D" stroke-width="2"/><path d="M110 18a92 92 0 0 1 88 65M110 202a92 92 0 0 1-88-65" stroke="#2BA79B" stroke-width="3"/><circle cx="198" cy="83" r="4" fill="#F0EEE9"/></svg>
+    <svg class="b" viewBox="0 0 220 220"><path d="M110 34a76 76 0 0 1 76 76M110 186a76 76 0 0 1-76-76" stroke="#9FE3DA" stroke-width="2"/><circle cx="110" cy="34" r="3" fill="#9FE3DA"/></svg>
+    <div class="nucleo"></div>
+  </div>
+  <h1 aria-label="Jarvis"><i style="--i:0">J</i><i style="--i:1" class="p">.</i><i style="--i:2">A</i><i style="--i:3" class="p">.</i><i style="--i:4">R</i><i style="--i:5" class="p">.</i><i style="--i:6">V</i><i style="--i:7" class="p">.</i><i style="--i:8">I</i><i style="--i:9" class="p">.</i><i style="--i:10">S</i></h1>
+  <div class="trilho"><b></b></div>
+  <ol class="etapas"><li class="agora">Preparando a tela</li><li>Carregando o visual</li><li>Conectando a voz</li></ol>
+</div>
+<script>
+"use strict";
+// Tela de início: vem antes de tudo para aparecer na hora. O script principal avisa cada etapa
+// (JarvisSplash.etapa) e pede para sair; se algo falhar, ela sai sozinha.
+(function () {
+  // Cada etapa fica pelo menos PASSO na tela, mesmo que o visual carregue antes: a pessoa vê o
+  // Jarvis carregando (cerca de 3,5 s no total).
+  const PASSO = 1100, LIMITE = 12000; // ms
+  const inicio = performance.now(), splash = document.getElementById("splash");
+  const barra = splash.querySelector(".trilho b"), etapas = [...splash.querySelectorAll(".etapas li")];
+  let saindo = false;
+  const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const ate = (ms) => pausa(Math.max(0, ms - (performance.now() - inicio)));
+  let atual = -1;
+  async function etapa(n) { // espera a vez dela
+    await ate(n * PASSO);
+    if (n <= atual) return;
+    atual = n;
+    etapas.forEach((li, i) => { li.className = i < n ? "feita" : i === n ? "agora" : ""; });
+    barra.style.transform = "scaleX(" + [0.33, 0.66, 1, 1][n] + ")";
+  }
+  async function fechar() {
+    if (splash.classList.contains("saindo")) return;
+    splash.classList.add("saindo");
+    await pausa(650);
+    splash.remove();
+  }
+  async function sair() { // o visual já está pronto: termina as etapas e some
+    if (saindo) return;
+    saindo = true;
+    await etapa(1);
+    await etapa(2);
+    await Promise.all([etapa(3), pausa(500)]);
+    await pausa(200);
+    window.JarvisSplash.duracao = Math.round(performance.now() - inicio);
+    await fechar();
+  }
+  window.JarvisSplash = { etapa, sair, pausa, duracao: 0 };
+  setTimeout(() => etapa(0), 30);
+  setTimeout(fechar, LIMITE);
+})();
+</script>
 <canvas id="cena" aria-hidden="true"></canvas>
+<canvas id="cena3d" aria-hidden="true"></canvas>
 
 <header id="topo">
   <span id="marca">J A R V I S</span>
@@ -1216,6 +1303,7 @@
   <div id="grade"></div>
 </div>
 
+<!--JARVIS_LIBS-->
 <!--JARVIS_VISUAIS-->
 
 <script>
@@ -1294,24 +1382,33 @@
     speaking: { texto: "falando", mistura: 1, agitacao: 0.6 },
     offline: { texto: "sem conexão", mistura: 0, agitacao: 0.05 },
   };
-  const ORDEM = ["galaxia", "globo", "cortex", "reator", "holograma", "mapa", "esfera", "aura", "cerebro"];
-  // Visual de entrada (sem escolha salva ou id desconhecido). Se ele falhar, cai no "globo",
-  // o mais simples; se o globo falhar, cai no circulo de RESERVA.
+  const ORDEM = ["galaxia", "globo", "mapa", "esfera", "cerebro"];
+  // Visual de entrada: sem escolha salva, ou com um id que nao existe (mais).
   const PADRAO = "galaxia";
   const ESTADOS_DEMO = ["listening", "thinking", "speaking"];
 
-  // Visual de reserva: so um circulo, para a janela nunca ficar vazia.
+  // Desenho de reserva em Canvas 2D: entra no lugar do visual quando o 3D nao funciona neste
+  // computador ou quando o visual da erro. A janela nunca fica vazia.
   const RESERVA = {
-    id: "globo", nome: "Globo", descricao: "Visual de reserva.", paleta: "petroleo", hud: false,
+    id: "reserva", nome: "Esfera simples", descricao: "Visual de reserva.", paleta: "petroleo", hud: false,
     criar() {
+      const N = 420, GA = Math.PI * (3 - Math.sqrt(5));
+      let giro = 0;
       return {
         desenhar(ctx, q) {
-          const r = Math.min(q.w, q.h) * 0.25 * (1 + q.nivel * 0.3 + Math.sin(q.t * 1.6) * 0.02);
-          ctx.strokeStyle = q.estado === "offline" ? q.cores.erro : q.mistura > 0.5 ? q.cores.destaque : q.cores.primaria;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(q.x + q.w / 2, q.y + q.h / 2, r, 0, Math.PI * 2);
-          ctx.stroke();
+          giro += q.dt * (0.25 + q.agitacao * 0.5);
+          const r = Math.min(q.w, q.h) * 0.3 * (1 + q.nivel * 0.18 + Math.sin(q.t * 1.6) * 0.015);
+          const cx = q.x + q.w / 2, cy = q.y + q.h / 2, sen = Math.sin(giro), cos = Math.cos(giro);
+          ctx.fillStyle = q.estado === "offline" ? q.cores.erro : q.mistura > 0.5 ? q.cores.destaque : q.cores.primaria;
+          for (let i = 0; i < N; i++) {
+            const y = 1 - (i / (N - 1)) * 2, s = Math.sqrt(1 - y * y), a = i * GA;
+            const x0 = Math.cos(a) * s, z0 = Math.sin(a) * s;
+            const x = x0 * cos + z0 * sen, z = z0 * cos - x0 * sen, perto = (z + 1) / 2;
+            const t = (0.8 + perto * 1.6) * Math.max(0.6, r / 160);
+            ctx.globalAlpha = 0.15 + perto * 0.85;
+            ctx.fillRect(cx + x * r - t / 2, cy + y * r - t / 2, t, t);
+          }
+          ctx.globalAlpha = 1;
         },
       };
     },
@@ -1320,7 +1417,7 @@
   // ------------------------------------------------------------------ elementos
   const $ = (id) => document.getElementById(id);
   const corpo = document.body;
-  const cena = $("cena");
+  const cena = $("cena"), cena3d = $("cena3d");
   const ctx = cena.getContext("2d");
   const el = {
     nomeVisual: $("nome-visual"), pilulaTexto: $("pilula-texto"),
@@ -1400,7 +1497,7 @@
 
   const q = {
     t: 0, dt: 0, x: 0, y: 0, w: 1, h: 1, estado: "idle", nivel: 0, mistura: 0,
-    agitacao: 0.15, previa: false, cores: PALETAS.petroleo,
+    agitacao: 0.15, bruto: 0, previa: false, cores: PALETAS.petroleo,
   };
 
   // ------------------------------------------------------------------ utilitarios
@@ -1444,13 +1541,7 @@
   }
   function obterDef(id) {
     const lista = (window.JarvisVisuais && window.JarvisVisuais.lista) || [];
-    return lista.find((d) => d.id === id) || lista.find((d) => d.id === PADRAO)
-      || lista.find((d) => d.id === "globo") || RESERVA;
-  }
-  // Reserva para visual com erro: o globo registrado ou, sem ele, o circulo.
-  function defGlobo() {
-    const lista = (window.JarvisVisuais && window.JarvisVisuais.lista) || [];
-    return lista.find((d) => d.id === "globo") || RESERVA;
+    return lista.find((d) => d.id === id) || lista.find((d) => d.id === PADRAO) || RESERVA;
   }
   function modoHud(def) {
     return def.hud === true ? "true" : def.hud === "minimo" ? "minimo" : "false";
@@ -1497,11 +1588,13 @@
     } else {
       area.x = 0; area.y = 52; area.w = W; area.h = Math.max(1, H - 52 - 100);
     }
+    if (palco && el.escolha.hidden) palco.tamanho(W, H, area, false);
   }
 
   function redimensionar() {
     dpr = window.devicePixelRatio || 1;
     ajustarCanvas(cena);
+    fundoSujo = true;
     ajustarCanvas(cvEntrada);
     ajustarCanvas(cvEspectro);
     ajustarCanvas(cvLatencia);
@@ -1521,23 +1614,86 @@
   window.addEventListener("resize", redimensionar);
 
   // ------------------------------------------------------------------ troca de visual
-  function criarInstancia(def) {
+  // --- visuais 3D (Three.js): um palco WebGL so, no canvas #cena3d. Tudo fica dormindo na
+  // pagina (scripts data-lib) e so roda quando um visual 3D vai mesmo aparecer.
+  let palco = null, palcoErro = null;
+  let liberado3d = false;       // a tela de inicio ja apareceu: pode carregar o 3D
+  let fundoSujo = true;         // o fundo do #cena precisa ser repintado atras do 3D
+  const menosMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
+  menosMovimento.addEventListener("change", () => { if (palco) palco.reduzir(menosMovimento.matches); });
+
+  function obterPalco() {
+    if (palco) return palco;
+    if (palcoErro) throw palcoErro;
+    try {
+      for (const bloco of document.querySelectorAll("script[data-lib]")) {
+        const s = document.createElement("script");
+        s.textContent = bloco.textContent;
+        document.head.appendChild(s);
+        s.remove(); bloco.remove();
+      }
+      if (!window.Jarvis3D) throw new Error("biblioteca 3D nao carregou");
+      palco = window.Jarvis3D.palco = window.Jarvis3D.criarPalco(cena3d);
+      palco.reduzir(menosMovimento.matches);
+      if (el.escolha.hidden) palco.tamanho(window.innerWidth, window.innerHeight, area, false);
+      else ajustarPrevias();
+      return palco;
+    } catch (erro) {
+      palcoErro = erro; // nao tenta de novo a cada quadro
+      throw erro;
+    }
+  }
+  function mostrar3d(sim) {
+    const v = sim ? "visible" : "hidden";
+    if (cena3d.style.visibility !== v) cena3d.style.visibility = v;
+  }
+  window.addEventListener("pointermove", (ev) => {
+    if (!palco) return;
+    palco.mouse(limitar((ev.clientX - area.x - area.w / 2) / (window.innerWidth / 2), -1, 1),
+      limitar((ev.clientY - area.y - area.h / 2) / (window.innerHeight / 2), -1, 1));
+  });
+  document.documentElement.addEventListener("pointerleave", () => { if (palco) palco.mouse(0, 0); });
+
+  // Um visual 3D com a mesma cara de um 2D: {desenhar, evento, descartar}. A cena so e montada
+  // no primeiro desenho. Na previa, o quadro e copiado do palco para o canvas do cartao.
+  function instancia3d(def, previa) {
+    let c = null;
+    return {
+      tres: true,
+      get pronta() { return !!c; },
+      desenhar(ctx, q) {
+        const p = obterPalco();
+        if (!c) c = p.criarCena(def, PALETAS[paletaDe(def)], previa);
+        p.quadro(c, q.dt, q.estado, q.bruto);
+        if (previa) ctx.drawImage(cena3d, 0, 0, q.w, q.h);
+      },
+      evento(e) { if (c) palco.evento(c, e); },
+      descartar() { if (c) palco.descartar(c); c = null; },
+    };
+  }
+
+  function criarInstancia(def, previa) {
+    if (typeof def.criar3d === "function") return instancia3d(def, previa);
     try {
       const inst = def.criar();
       if (!inst || typeof inst.desenhar !== "function") throw new Error("criar() sem desenhar()");
-      return { def, inst };
+      return inst;
     } catch (erro) {
       logarUmaVez("criar:" + def.id, "Jarvis: falha ao criar o visual", def.id, erro);
-      if (def.id !== "globo") return criarInstancia(defGlobo());
-      if (def !== RESERVA) return criarInstancia(RESERVA);
-      return { def: RESERVA, inst: RESERVA.criar() };
+      return RESERVA.criar();
     }
   }
+  function descartar(inst) {
+    if (!inst || typeof inst.descartar !== "function") return;
+    try { inst.descartar(); } catch (erro) { logarUmaVez("descartar", "Jarvis: erro ao soltar o visual", erro); }
+  }
+
+  let instReserva = null;       // desenha no lugar do 3D enquanto a placa de video se recupera
 
   function aplicarVisual(def) {
-    const r = criarInstancia(def);
-    defAtual = r.def;
-    instAtual = r.inst;
+    descartar(instAtual);
+    defAtual = def;
+    instAtual = criarInstancia(def, false);
     q.cores = PALETAS[paletaDe(defAtual)]; // o visual desenha com a paleta dele
     corpo.dataset.paleta = paletaPainel(defAtual); // o painel pode ter outra cor
     const modo = modoHud(defAtual);
@@ -1603,40 +1759,53 @@
     q.x = area.x; q.y = area.y; q.w = area.w; q.h = area.h;
     q.estado = estado;
     q.nivel = suave.nivel; q.mistura = suave.mistura; q.agitacao = suave.agitacao;
-    q.previa = false;
+    q.previa = false; q.bruto = alvoNivel;
 
     const W = cena.width / dpr, H = cena.height / dpr;
+    const em3d = !!instAtual && instAtual.tres === true;
+    const semPlaca = em3d && !!palco && palco.perdido;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowBlur = 0;
-    ctx.fillStyle = q.cores.fundo;
-    ctx.fillRect(0, 0, W, H);
-    if (!instAtual) return;
+    if (!em3d || semPlaca || transicao || fundoSujo) { // atras do 3D o fundo parado basta
+      ctx.fillStyle = q.cores.fundo;
+      ctx.fillRect(0, 0, W, H);
+      fundoSujo = semPlaca;
+    }
+    if (!em3d || semPlaca) mostrar3d(false);
+    if (!instAtual || (em3d && !liberado3d)) return;
 
     ctx.save();
     try {
-      instAtual.desenhar(ctx, q);
+      if (semPlaca) (instReserva || (instReserva = RESERVA.criar())).desenhar(ctx, q);
+      else instAtual.desenhar(ctx, q);
     } catch (erro) {
       ctx.restore();
       logarUmaVez("desenhar:" + defAtual.id, "Jarvis: erro no visual", defAtual.id, erro);
-      // Visual com erro cai para o globo (sem salvar a troca); o globo cai para o circulo.
-      const proximo = defAtual.id !== "globo" ? defGlobo() : RESERVA;
-      aplicarVisual(defAtual === proximo ? RESERVA : proximo);
+      // Visual com erro: o desenho de reserva assume o lugar (a escolha salva nao muda).
+      descartar(instAtual);
+      instAtual = RESERVA.criar();
+      mostrar3d(false);
       return;
     }
     ctx.restore();
 
-    // Fade da troca de visual: cobre a cena com o fundo.
+    // Fade da troca de visual: cobre a cena com o fundo (no 3D, o canvas fica transparente).
+    let cobertura = 0;
     if (transicao) {
       const p = limitar((performance.now() - transicao.inicio) / 150, 0, 1);
-      const cobertura = transicao.fase === "saindo" ? p : 1 - p;
-      if (cobertura > 0) {
-        ctx.globalAlpha = cobertura;
-        ctx.fillStyle = q.cores.fundo;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalAlpha = 1;
-      }
+      cobertura = transicao.fase === "saindo" ? p : 1 - p;
+    }
+    if (em3d && !semPlaca) {
+      const op = String(1 - cobertura);
+      if (cena3d.style.opacity !== op) cena3d.style.opacity = op;
+      mostrar3d(true);
+    } else if (cobertura > 0) {
+      ctx.globalAlpha = cobertura;
+      ctx.fillStyle = q.cores.fundo;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -1649,6 +1818,7 @@
       corpo.classList.remove("trocando");
     } else {
       transicao = null;
+      fundoSujo = true;
     }
   }
 
@@ -1991,6 +2161,10 @@
   function quadro(agora) {
     rafId = 0;
     if (document.hidden) return;
+    // Telas de 120 Hz ou mais: pula quadros, sem gastar energia a toa.
+    // No 3D em qualidade minima, o teto cai para 30 quadros por segundo.
+    const passo = palco && instAtual && instAtual.tres ? palco.passo : 9.5;
+    if (agora - ultimoQuadro < passo) { agendar(); return; }
     const dt = limitar((agora - ultimoQuadro) / 1000, 0, 0.1);
     ultimoQuadro = agora;
 
@@ -2024,7 +2198,7 @@
         ultimoTexto = agora;
         atualizarTextosPeriodicos(agora);
       }
-    } else if (agora - ultimaPrevia >= 1000 / 24) {
+    } else if (agora - ultimaPrevia >= (palco && palco.passo > 10 ? 1000 / 8 : 1000 / 24)) {
       desenharPrevias(Math.min(0.1, (agora - ultimaPrevia) / 1000));
       ultimaPrevia = agora;
     }
@@ -2044,10 +2218,15 @@
   });
 
   // ------------------------------------------------------------------ tela de escolha
-  let previas = [];   // {def, inst, canvas, ctx, q, suave, desvio, erro}
+  let previas = [];   // {def, inst, canvas, ctx, q, suave, desvio}
+
+  function soltarPrevias() {
+    for (const p of previas) descartar(p.inst);
+    previas = [];
+  }
 
   function criarCartoes() {
-    previas = [];
+    soltarPrevias();
     el.grade.replaceChildren();
     const defs = registrados();
     const lista = defs.length ? defs : [RESERVA];
@@ -2100,29 +2279,24 @@
       btn.addEventListener("click", () => escolher(def.id));
       el.grade.appendChild(btn);
 
-      let inst = null, erro = false;
-      try {
-        inst = def.criar();
-        if (!inst || typeof inst.desenhar !== "function") throw new Error("criar() sem desenhar()");
-      } catch (e) {
-        erro = true;
-        logarUmaVez("previa-criar:" + def.id, "Jarvis: falha ao criar a prévia", def.id, e);
-      }
       previas.push({
-        def, inst, erro, canvas: cv, ctx: cv.getContext("2d"), desvio: i * 0.83,
+        def, inst: criarInstancia(def, true), canvas: cv, ctx: cv.getContext("2d"), desvio: i * 0.83,
         suave: { nivel: 0, mistura: 0, agitacao: 0.3 },
         q: { t: 0, dt: 0, x: 0, y: 0, w: 1, h: 1, estado: "listening", nivel: 0, mistura: 0,
-             agitacao: 0.3, previa: true, cores: pal },
+             agitacao: 0.3, bruto: 0, previa: true, cores: pal },
       });
     });
   }
 
   function ajustarPrevias() {
     for (const p of previas) ajustarCanvas(p.canvas);
+    const cv = previas.length ? previas[0].canvas : null;
+    if (palco && cv) palco.tamanho(cv.clientWidth, cv.clientHeight, null, true);
   }
 
   function desenharPrevias(dt) {
     const t = (performance.now() - inicio) / 1000;
+    let montou = false;
     for (const p of previas) {
       const c = p.ctx;
       const W = p.canvas.width / dpr, H = p.canvas.height / dpr;
@@ -2130,7 +2304,13 @@
       c.globalAlpha = 1;
       c.fillStyle = p.q.cores.fundo;
       c.fillRect(0, 0, W, H);
-      if (p.erro || !p.inst) continue;
+      if (p.inst.tres) {
+        if (palco && palco.perdido) continue;
+        if (!p.inst.pronta) { // monta uma previa por vez, para a tela abrir na hora
+          if (montou) continue;
+          montou = true;
+        }
+      }
 
       // Estado demonstrativo: alterna ouvindo/pensando/falando a cada 2,5 s.
       const tl = t + p.desvio;
@@ -2146,12 +2326,13 @@
 
       const pq = p.q;
       pq.t = t; pq.dt = dt; pq.x = 0; pq.y = 0; pq.w = W; pq.h = H;
-      pq.estado = est; pq.nivel = s.nivel; pq.mistura = s.mistura; pq.agitacao = s.agitacao;
+      pq.estado = est; pq.nivel = s.nivel; pq.mistura = s.mistura; pq.agitacao = s.agitacao; pq.bruto = alvo;
       c.save();
       try {
         p.inst.desenhar(c, pq);
       } catch (e) {
-        p.erro = true;
+        descartar(p.inst);
+        p.inst = RESERVA.criar();
         logarUmaVez("previa:" + p.def.id, "Jarvis: erro na prévia do visual", p.def.id, e);
       }
       c.restore();
@@ -2166,6 +2347,7 @@
     el.btnVoltar.hidden = !visualAnterior;
     criarCartoes();
     el.escolha.hidden = false;
+    mostrar3d(false); // o palco desenha as previas enquanto a tela esta aberta
     atualizarInert();
     ajustarPrevias();
     ultimaPrevia = 0;
@@ -2176,8 +2358,9 @@
 
   function fecharEscolha() {
     el.escolha.hidden = true;
-    previas = [];               // libera as instancias das previas
+    soltarPrevias();
     el.grade.replaceChildren();
+    calcularArea();             // o palco volta ao tamanho da janela
     atualizarInert();
     ultimoQuadro = performance.now();
     const volta = focoAntesEscolha;
@@ -2215,7 +2398,7 @@
   // Registros tardios: atualiza a tela de escolha (e o visual, se era o que faltava).
   window.JarvisVisuais.aoRegistrar = (def) => {
     if (!el.escolha.hidden) { criarCartoes(); ajustarPrevias(); }
-    // So troca se ainda esta no circulo de reserva ou se chegou o visual que devia abrir
+    // So troca se ainda esta no visual de reserva ou se chegou o visual que devia abrir
     // (nunca desfaz uma escolha feita na tela).
     const rosto = rostoDaPersonalidade(personalidadeAtual);
     if (rosto) {
@@ -3799,6 +3982,18 @@
   // Sem chave em nenhuma fonte: assistente da primeira vez por cima da cena.
   if (CONFIG.precisaConfigurar) abrirAssistente();
   agendar();
+
+  // Tela de inicio: espera ela aparecer, carrega o visual por baixo e so entao some.
+  (async function abrirJanela() {
+    const splash = window.JarvisSplash;
+    await splash.pausa(260);
+    splash.etapa(1);
+    await splash.pausa(40);
+    liberado3d = true;
+    fundoSujo = true;
+    if (el.escolha.hidden) desenharCena(0); // monta o 3D aqui (erro vira o desenho de reserva)
+    splash.sair();
+  })();
 })();
 </script>
 </body>

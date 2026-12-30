@@ -232,11 +232,11 @@ def test_modo_dev_do_mateus_continua_igual(pastas: dict[str, Path]) -> None:
 # ------------------------------------------------------------------ preferencias novas
 def test_preferencias_voz_nome_fone(pastas: dict[str, Path]) -> None:
     armazenamento.salvar_segredos({"GEMINI_API_KEY": CHAVE})
-    preferencias.salvar_visual("reator")
+    preferencias.salvar_visual("esfera")
     assert preferencias.atualizar({"voz": "Kore", "nome": "Ana", "fone": True})
     settings = _settings()
     assert (settings.voice, settings.user_name, settings.headphones) == ("Kore", "Ana", True)
-    assert preferencias.carregar()["visual"] == "reator"  # preservou
+    assert preferencias.carregar()["visual"] == "esfera"  # preservou
 
 
 def test_env_do_projeto_ganha_das_preferencias(pastas: dict[str, Path]) -> None:
@@ -400,7 +400,7 @@ def test_estado_config_sem_chave(pastas: dict[str, Path]) -> None:
         "chave_final": "",
     }
     assert estado["fonte_voz"] == "google"
-    assert estado["versao"] == "1.0.3"
+    assert estado["versao"] == "1.1.0"
     assert estado["pasta_config"] == str(pastas["usuario"])
     assert [v["id"] for v in estado["vozes"]] == list(vozes.IDS)
     assert set(estado) >= {
@@ -563,13 +563,18 @@ def test_amostra_voz(
 
 
 def test_salvar_preferencias_ok(pastas: dict[str, Path]) -> None:
-    preferencias.salvar_visual("aura")
+    preferencias.salvar_visual("cerebro")
     api = _api()
     assert api.salvar_preferencias({"nome": "  Ana  ", "voz": "Leda", "fone": True}) == {
         "ok": True,
         "mensagem": "",
     }
-    assert preferencias.carregar() == {"visual": "aura", "nome": "Ana", "voz": "Leda", "fone": True}
+    assert preferencias.carregar() == {
+        "visual": "cerebro",
+        "nome": "Ana",
+        "voz": "Leda",
+        "fone": True,
+    }
     assert api.salvar_preferencias({"nome": ""})["ok"] is True
     assert preferencias.carregar()["nome"] == ""
 
@@ -601,15 +606,15 @@ def test_salvar_preferencias_avisa_quando_o_env_manda(pastas: dict[str, Path]) -
     ],
 )
 def test_salvar_preferencias_recusa_invalidos(pastas: dict[str, Path], dados: object) -> None:
-    preferencias.salvar_visual("aura")
+    preferencias.salvar_visual("cerebro")
     resultado = _api().salvar_preferencias(dados)
     assert resultado["ok"] is False and resultado["mensagem"]
-    assert preferencias.carregar() == {"visual": "aura"}  # nada mudou
+    assert preferencias.carregar() == {"visual": "cerebro"}  # nada mudou
 
 
 def test_salvar_visual_continua(pastas: dict[str, Path]) -> None:
     api = _api()
-    assert api.salvar_visual("reator") is True
+    assert api.salvar_visual("esfera") is True
     assert api.salvar_visual("<script>") is False
 
 

@@ -1,144 +1,118 @@
-// Globo: o orb original do Jarvis (esfera de particulas em espiral de Fibonacci),
-// portado para o contrato dos visuais. Mesmo comportamento e mesmas cores do orb antigo.
-JarvisVisuais.registrar({
+/* Globo Cognitivo: o orb original do Jarvis (esfera de partículas), agora com ideias saltando
+ * de um ponto a outro em arcos de luz, atmosfera e um anel que acende com a fala. */
+window.JarvisVisuais.registrar({
   id: "globo",
-  nome: "Globo",
-  descricao: "O orb original: esfera de partículas que gira e pulsa com a voz.",
+  nome: "Globo Cognitivo",
+  descricao: "Esfera de pontos ligados que gira e pulsa com a voz.",
   paleta: "petroleo",
   hud: false,
-
-  criar() {
-    // Parametros por estado (iguais ao orb antigo): velocidade de giro, brilho e mistura
-    // de cor (o orb antigo ja mistura um pouco de limao ao ouvir, por isso usa a propria
-    // tabela em vez de q.mistura).
-    const ESTADOS = {
-      idle: { giro: 0.15, brilho: 0.25, mistura: 0 },
-      listening: { giro: 0.25, brilho: 0.45, mistura: 0.25 },
-      thinking: { giro: 1.1, brilho: 0.55, mistura: 0.55 },
-      speaking: { giro: 0.45, brilho: 0.9, mistura: 1 },
-      offline: { giro: 0.05, brilho: 0.2, mistura: 0 },
-    };
-
-    // Pontos distribuidos de forma uniforme numa esfera (espiral de Fibonacci).
-    const N = 900;
-    const px = new Float32Array(N);
-    const py = new Float32Array(N);
-    const pz = new Float32Array(N);
-    const fase = new Float32Array(N);
-    const angDourado = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2;
-      const r = Math.sqrt(1 - y * y);
-      const a = angDourado * i;
-      px[i] = Math.cos(a) * r;
-      py[i] = y;
-      pz[i] = Math.sin(a) * r;
-      fase[i] = Math.random() * Math.PI * 2;
+  enquadrar: [1.6, 1.52], seguir: 0.3,
+  criar3d(f) {
+    const { T, cores: c } = f, r = f.sorteio(23), N = 7200, GA = Math.PI * (3 - Math.sqrt(5));
+    const pos = new Float32Array(N * 3), k = new Float32Array(N * 3), ordem = [];
+    for (let i = 0; i < N; i++) ordem.push(i);
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; }
+    for (let n = 0; n < N; n++) { // embaralhado: com menos pontos (qualidade baixa) a esfera segue inteira
+      const i = ordem[n], y = 1 - (i / (N - 1)) * 2, s = Math.sqrt(1 - y * y), x = Math.cos(GA * i) * s, z = Math.sin(GA * i) * s;
+      pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z;
+      const ilha = f.ruido(x * 1.9 + 4, y * 1.9, z * 1.9) + 0.45 * f.ruido(x * 4.6, y * 4.6 + 9, z * 4.6);
+      k[n * 3] = r(); k[n * 3 + 1] = Math.min(1, Math.max(0, ilha * 2.6 + 0.35)); k[n * 3 + 2] = r();
     }
+    const uFala = f.u(0), uPen = f.u(0);
+    const u = { uFala, uPen, uEsc: f.u(f.cor(c.escura)), uPri: f.u(f.cor(c.primaria)), uDes: f.u(f.cor(c.destaque)) };
+    const RELEVO = `
+      float relevo(vec3 d){ return (sin(d.x * 5. + uT * 1.7) * sin(d.y * 6. - uT * 1.3) * sin(d.z * 5. + uT)) * (.03 + .12 * uNivel + .035 * uPen) + uNivel * .05; }`;
+    const g = new T.BufferGeometry();
+    f.attr(g, "position", pos, 3); f.attr(g, "aK", k, 3);
+    const casca = f.pontos(g, `
+      attribute vec3 aK; uniform float uFala, uPen; uniform vec3 uEsc, uPri, uDes; varying vec3 vC; varying float vA; ${RELEVO}
+      void main(){
+        float h = relevo(position); vec3 p = position * (1. + h);
+        float fr = smoothstep(-.9, .9, (modelViewMatrix * vec4(position, 0.)).z);
+        float quente = clamp(h * 9., 0., 1.) * uFala + step(.965, aK.z) * (.5 + .5 * sin(uT * 2. + aK.x * 40.));
+        vC = mix(mix(uEsc * 1.3, uPri, aK.y), uDes, clamp(quente, 0., 1.) * .85);
+        vA = (.16 + .84 * aK.y) * (.14 + .86 * fr * fr) * (.85 + uNivel * .6);
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        gl_PointSize = max(1.7, (.011 + .013 * aK.y) * (1. + uNivel * .5) * uPx / -mv.z);
+        gl_Position = projectionMatrix * mv; }`, u);
 
-    // Cache de cores (a paleta so muda se o shell trocar de visual; por via das duvidas,
-    // reconverte quando a string muda).
-    const cache = { chave: "", escura: [14, 94, 90], destaque: [198, 240, 0], erro: [226, 72, 59] };
-    function hexParaRgb(hex, padrao) {
-      const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-      if (!m) return padrao;
-      const n = parseInt(m[1], 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    // núcleo de pontos
+    const NN = 900, np = new Float32Array(NN * 3), nk = new Float32Array(NN);
+    for (let i = 0; i < NN; i++) {
+      const y = r() * 2 - 1, a = r() * 6.2832, s = Math.sqrt(1 - y * y), rr = 0.2 + r() * 0.16;
+      np.set([Math.cos(a) * s * rr, y * rr, Math.sin(a) * s * rr], i * 3); nk[i] = r();
     }
-    function atualizarCores(cores) {
-      const chave = cores ? cores.escura + cores.destaque + cores.erro : "";
-      if (chave === cache.chave) return;
-      cache.chave = chave;
-      cache.escura = hexParaRgb(cores && cores.escura, [14, 94, 90]);
-      cache.destaque = hexParaRgb(cores && cores.destaque, [198, 240, 0]);
-      cache.erro = hexParaRgb(cores && cores.erro, [226, 72, 59]);
+    const gn = new T.BufferGeometry();
+    f.attr(gn, "position", np, 3); f.attr(gn, "aF", nk, 1);
+    const nucleo = f.pontos(gn, `
+      attribute float aF; uniform float uFala; uniform vec3 uPri, uDes; varying vec3 vC; varying float vA;
+      void main(){ vC = mix(uPri, uDes, uFala * .8 + .15 * aF); vA = .5 + .3 * sin(uT * 3. + aF * 30.);
+        vec4 mv = modelViewMatrix * vec4(position * (1. + uNivel * .8 * (.5 + aF)), 1.);
+        gl_PointSize = max(1.7, .015 * uPx / -mv.z); gl_Position = projectionMatrix * mv; }`, u);
+
+    // arcos: cometas de luz ligando pontos do globo
+    const NA = 44, SEG = 36, ap = new Float32Array(NA * SEG * 6), ak = new Float32Array(NA * SEG * 6);
+    const A = new T.Vector3(), B = new T.Vector3(), V = new T.Vector3(), pontas = [];
+    const dir = (o) => { const y = r() * 2 - 1, a = r() * 6.2832, s = Math.sqrt(1 - y * y); return o.set(Math.cos(a) * s, y, Math.sin(a) * s); };
+    for (let i = 0; i < NA; i++) {
+      dir(A); do dir(B); while (A.dot(B) > 0.75 || A.dot(B) < -0.35);
+      pontas.push(A.x, A.y, A.z, B.x, B.y, B.z);
+      const ang = A.angleTo(B), fase = r(), vel = 0.16 + r() * 0.16;
+      const em = (t) => V.copy(A).multiplyScalar(Math.sin((1 - t) * ang)).addScaledVector(B, Math.sin(t * ang)).divideScalar(Math.sin(ang)).multiplyScalar(1 + Math.sin(t * Math.PI) * 0.26 * ang);
+      for (let s = 0; s < SEG; s++) for (let e = 0; e < 2; e++) {
+        const t = (s + e) / SEG, o = (i * SEG * 2 + s * 2 + e) * 3;
+        em(t).toArray(ap, o); ak[o] = t; ak[o + 1] = fase; ak[o + 2] = vel;
+      }
     }
+    const ga = new T.BufferGeometry(), uAT = f.u(0), uQtd = f.u(0.4);
+    f.attr(ga, "position", ap, 3); f.attr(ga, "aK", ak, 3);
+    const arcos = f.linhas(ga, `
+      attribute vec3 aK; uniform float uAT, uQtd; uniform vec3 uPri, uDes; varying vec3 vC; varying float vA;
+      void main(){ float c = fract(uAT * aK.z + aK.y) * 1.7 - .1; float d = c - aK.x;
+        float cauda = step(0., d) * exp(-d * 5.5); vC = mix(uPri, uDes, smoothstep(.5, 1., cauda));
+        float fr = smoothstep(-.7, .5, (modelViewMatrix * vec4(position, 0.)).z);
+        vA = (cauda * 1.25 + .05) * step(aK.y, uQtd) * (.18 + .82 * fr);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, Object.assign({ uAT, uQtd }, u));
+    const gp = new T.BufferGeometry();
+    f.attr(gp, "position", pontas, 3);
+    const faros = f.pontos(gp, `uniform vec3 uPri, uDes; varying vec3 vC; varying float vA; ${"uniform float uPen;"} ${RELEVO}
+      void main(){ vC = mix(uPri, uDes, .45); float fr = smoothstep(-.5, .6, (modelViewMatrix * vec4(position, 0.)).z); vA = .15 + .75 * fr;
+        vec4 mv = modelViewMatrix * vec4(position * (1.005 + relevo(position)), 1.); gl_PointSize = .05 * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`, u);
 
-    let rotacao = 0;
-    let giroAtual = ESTADOS.idle.giro;
-    let brilhoAtual = ESTADOS.idle.brilho;
-    let misturaAtual = 0;
+    // atmosfera: borda que brilha
+    const atm = new T.Mesh(new T.SphereGeometry(1.02, 48, 32), f.material(
+      "varying float vF; void main(){ vec3 n = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position * (1. + uNivel * .06), 1.); vF = 1. - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }",
+      f.fragBorda || `uniform float uT, uNivel, uPx, uOff; uniform vec3 uErro, uPri, uDes; uniform float uFala; varying float vF;
+      void main(){ vec3 c = mix(uPri, uDes, uFala * .35); c = mix(c, uErro, uOff); gl_FragColor = vec4(c * (pow(vF, 4.) * (.38 + uNivel * .4) + .012), 1.); }`, u));
 
+    // anéis: um fino que acende com a voz e um tracejado
+    const mAnel = (traco) => f.material("varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      `uniform float uT, uNivel, uPx, uOff, uFala; uniform vec3 uErro, uPri, uDes; varying vec2 vU;
+       void main(){ float corre = pow(.5 + .5 * sin(vU.x * 6.2832 - uT * 1.2), 8.); float t = ${traco ? "step(.45, fract(vU.x * 120.)) * .4" : ".28"};
+       vec3 c = mix(uPri, uDes, clamp(uFala * .7 + corre * .4, 0., 1.)); c = mix(c, uErro, uOff);
+       gl_FragColor = vec4(c * .8 * (t + corre * .6 ${traco ? "* step(.45, fract(vU.x * 120.))" : ""} + uNivel * .55), 1.); }`, u);
+    const a1 = new T.Mesh(new T.TorusGeometry(1.24, 0.0045, 6, 200), mAnel(false)), a2 = new T.Mesh(new T.TorusGeometry(1.31, 0.007, 6, 240), mAnel(true));
+    const an1 = new T.Group(), an2 = new T.Group(); an1.add(a1); an2.add(a2);
+    a1.rotation.x = 1.35; a2.rotation.x = 1.75; an1.rotation.z = 0.32; an2.rotation.z = -0.3;
+
+    const halo = f.halo(2.1, c.primaria, 0.3), miolo = f.halo(0.75, c.primaria, 0.5), cor1 = f.cor(c.primaria), cor2 = f.cor(c.destaque);
+    const bola = new T.Group(); bola.add(casca, nucleo, arcos, faros);
+    const eixo = new T.Group(); eixo.rotation.x = 0.3; eixo.add(bola, an1, an2);
+    f.raiz.add(halo, miolo, eixo, atm); f.cena.add(f.estrelas(260, c.primaria, 8));
     return {
-      desenhar(ctx, q) {
-        atualizarCores(q.cores);
-        const cfg = ESTADOS[q.estado] || ESTADOS.idle;
-        const offline = q.estado === "offline";
-        const nivel = q.nivel;
-
-        // Suavizacao igual a do orb antigo (0.05 por quadro a 60 fps), independente do fps.
-        const k = 1 - Math.pow(0.95, q.dt * 60);
-        giroAtual += (cfg.giro - giroAtual) * k;
-        brilhoAtual += (cfg.brilho - brilhoAtual) * k;
-        misturaAtual += (cfg.mistura - misturaAtual) * k;
-        const mistura = misturaAtual;
-        rotacao += giroAtual * q.dt;
-
-        const cx = q.x + q.w / 2;
-        const cy = q.y + q.h / 2;
-        const respiracao = Math.sin(q.t * 1.6) * 0.02;
-        const raio = Math.min(q.w, q.h) * 0.27 * (1 + respiracao + nivel * 0.28);
-
-        const E = cache.escura, L = cache.destaque;
-        const base = offline
-          ? cache.erro
-          : [
-              Math.round(E[0] + (L[0] - E[0]) * mistura),
-              Math.round(E[1] + (L[1] - E[1]) * mistura),
-              Math.round(E[2] + (L[2] - E[2]) * mistura),
-            ];
-        // Cor dos pontos da frente: base puxada para o destaque.
-        const mf = Math.min(1, 0.35 + nivel * 0.5);
-        const frente = offline
-          ? base
-          : [
-              Math.round(base[0] + (L[0] - base[0]) * mf),
-              Math.round(base[1] + (L[1] - base[1]) * mf),
-              Math.round(base[2] + (L[2] - base[2]) * mf),
-            ];
-        const rgbBase = base[0] + "," + base[1] + "," + base[2];
-        const rgbFrente = frente[0] + "," + frente[1] + "," + frente[2];
-
-        // Brilho atras da esfera.
-        const halo = ctx.createRadialGradient(cx, cy, raio * 0.2, cx, cy, raio * 2.1);
-        const alfaHalo = Math.min(1, 0.1 + brilhoAtual * 0.18 + nivel * 0.35);
-        halo.addColorStop(0, "rgba(" + rgbBase + "," + alfaHalo.toFixed(3) + ")");
-        halo.addColorStop(1, "rgba(" + rgbBase + ",0)");
-        ctx.fillStyle = halo;
-        ctx.fillRect(q.x, q.y, q.w, q.h);
-
-        // Particulas: gira, ondula (pensando/falando) e projeta em perspectiva.
-        const cosR = Math.cos(rotacao), sinR = Math.sin(rotacao);
-        const incl = 0.35, cosI = Math.cos(incl), sinI = Math.sin(incl);
-        const onda = (q.estado === "thinking" ? 0.08 : 0) + nivel * 0.18;
-        const escalaPonto = q.previa ? 0.7 : 1;
-        const tau = Math.PI * 2;
-
-        for (let i = 0; i < N; i++) {
-          const d = 1 + Math.sin(q.t * 3 + fase[i] + py[i] * 4) * onda;
-          const x = px[i] * d, y = py[i] * d, z = pz[i] * d;
-          const x1 = x * cosR - z * sinR;
-          const z1 = x * sinR + z * cosR;
-          const y1 = y * cosI - z1 * sinI;
-          const z2 = y * sinI + z1 * cosI;
-          const persp = 2.6 / (2.6 + z2);
-          const sx = cx + x1 * raio * persp;
-          const sy = cy + y1 * raio * persp;
-          const prof = (1 - z2) / 2; // 0 = fundo, 1 = frente
-          const alfa = 0.15 + prof * (0.55 + brilhoAtual * 0.4);
-          const tam = (0.6 + prof * 1.4) * (1 + nivel * 0.6) * escalaPonto;
-          ctx.fillStyle = "rgba(" + (prof > 0.7 ? rgbFrente : rgbBase) + "," + alfa.toFixed(3) + ")";
-          ctx.beginPath();
-          ctx.arc(sx, sy, tam, 0, tau);
-          ctx.fill();
-        }
-
-        // Anel fino ao redor, que acende quando ele fala.
-        ctx.strokeStyle = "rgba(" + L[0] + "," + L[1] + "," + L[2] + "," + (0.05 + nivel * 0.5).toFixed(3) + ")";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, raio * 1.25, 0, tau);
-        ctx.stroke();
+      qualidade(q) { g.setDrawRange(0, Math.floor(N * q)); },
+      quadro(q) {
+        const { p, dt } = q;
+        uFala.value = p.fal; uPen.value = p.pen;
+        bola.rotation.y += dt * (0.16 + 0.1 * p.ouv + 0.7 * p.pen + 0.14 * p.fal);
+        a1.rotation.z += dt * 0.25; a2.rotation.z -= dt * 0.12;
+        uAT.value += dt * (1 + 2 * p.pen + p.fal * (0.5 + 2 * q.nivel));
+        uQtd.value = 0.45 + 0.55 * Math.max(p.pen, p.fal);
+        const esc = 1 + Math.sin(q.t * 1.5) * 0.008; bola.scale.setScalar(esc);
+        halo.material.uniforms.uCor.value.copy(cor1).lerp(cor2, p.fal * 0.4);
+        miolo.material.uniforms.uCor.value.copy(cor1).lerp(cor2, p.fal * 0.6);
+        halo.material.uniforms.uF.value = 0.26 + q.nivel * 0.25;
+        miolo.material.uniforms.uF.value = 0.36 + q.nivel * 0.4;
       },
     };
   },

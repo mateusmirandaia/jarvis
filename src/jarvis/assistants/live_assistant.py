@@ -17,7 +17,7 @@ from google import genai
 from google.genai import types
 
 from jarvis import avisos, mudo, tela
-from jarvis.assistants import buffer_fala
+from jarvis.assistants import buffer_fala, retomada
 from jarvis.assistants.audio import CHUNK, MIC_MIME_TYPE, MIC_RATE, SPEAKER_RATE, AudioIO
 from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice
 from jarvis.assistants.observer import AssistantObserver, NullObserver, pcm_level
@@ -112,6 +112,25 @@ RECONNECT_NOTICE = (
     "(Aviso do sistema: a conexão caiu e voltou. Diga ao senhor em uma frase curta que "
     "teve um problema de conexão, mas já está de volta.)"
 )
+
+# Sessao aberta com handle ou resumo que fechou em menos que isto, sem nenhuma mensagem do
+# servidor e sem ser problema de rede: o Google recusou a retomada (ou o historico inicial).
+RECUSA_RETOMADA_S = 10.0
+
+
+class ReconexaoPlanejada(Exception):
+    """O Google avisou (``go_away``) que vai fechar a conexao: troca por uma nova antes de cair."""
+
+
+def _tem_excecao(error: BaseException, tipo: type[BaseException]) -> bool:
+    """True se ``error`` (ou algo dentro do ExceptionGroup do TaskGroup) e do ``tipo``."""
+    pendentes: list[BaseException] = [error]
+    while pendentes:
+        atual = pendentes.pop()
+        if isinstance(atual, tipo):
+            return True
+        pendentes.extend(getattr(atual, "exceptions", ()) or ())
+    return False
 
 
 def _recusou_dica_idioma(error: BaseException) -> bool:
@@ -241,6 +260,13 @@ class LiveAssistant:
         # Estado da musica das palmas: fica no MODULO (_MUSICA_PALMAS), nao no assistente,
         # porque salvar a engrenagem cria um assistente novo com a musica ainda tocando.
         self._tarefas_palmas: set[asyncio.Task[None]] = set()
+        # Conexao com vida limitada: go_away + retomada de sessao (handle) ou resumo das ultimas
+        # falas (veja jarvis.assistants.retomada). Tudo so na memoria do processo.
+        self._memoria = retomada.MemoriaDaSessao(lambda: self._clock())
+        self._go_away_prazo: float | None = None  # relogio limite para trocar de conexao
+        self._silencioso = False  # proxima conexao volta calada (go_away ou fim normal)
+        self._plano: retomada.Plano = retomada.Plano()
+        self._mensagens_sessao = 0  # mensagens do servidor na sessao atual
 
     # -------------------------------------------------------------- configuracao
     def _build_elevenlabs(self) -> ElevenLabsVoice | None:
@@ -311,6 +337,21 @@ class LiveAssistant:
             context_window_compression=types.ContextWindowCompressionConfig(
                 sliding_window=types.SlidingWindow()
             ),
+            # O servidor manda handles para retomar a conversa numa conexao nova (go_away/queda).
+            session_resumption=types.SessionResumptionConfig(),
+        )
+
+    def _config_da_conexao(self, plano: retomada.Plano) -> types.LiveConnectConfig:
+        """Configuracao desta conexao: handle para retomar ou historico inicial (plano B)."""
+        return self.config.model_copy(
+            update={
+                "session_resumption": types.SessionResumptionConfig(handle=plano.handle),
+                "history_config": (
+                    types.HistoryConfig(initial_history_in_client_content=True)
+                    if plano.historico
+                    else None
+                ),
+            }
         )
 
     # ------------------------------------------------------------------ execucao
@@ -333,12 +374,16 @@ class LiveAssistant:
                 try:
                     await self._session()
                 except Exception as error:  # noqa: BLE001 - inclui ExceptionGroup do TaskGroup
+                    if _tem_excecao(error, ReconexaoPlanejada):
+                        await self._renovar_conexao()
+                        continue
                     if self._dica_idioma and _recusou_dica_idioma(error):
                         # O idioma continua travado pela instrucao de sistema; so a dica sai.
                         logger.warning("o modelo recusou a dica de idioma; reconecto sem ela")
                         self._dica_idioma = False
                         self.config = self._build_config()
                         continue
+                    self._conferir_recusa_da_retomada(error)
                     if erro_de_autenticacao(error):
                         logger.error("o Google recusou a chave; nao vou reconectar")
                         self._notify_optional("on_state", "offline")
@@ -356,6 +401,23 @@ class LiveAssistant:
                 logger.exception("falha ao fechar o audio")
             await self.voice.close()
 
+    async def _renovar_conexao(self) -> None:
+        """Fim anunciado pelo Google (``go_away``): conexao nova calada, sem aviso de internet.
+
+        Sessao que durou zera as quedas antigas (senao ele diria "a conexao caiu" sem ter
+        caido). ``go_away`` logo depois de conectar espera um pouco: nunca vira um laco rapido.
+        """
+        logger.info("go_away: troco de conexao antes de cair")
+        self._silencioso = True
+        self._reply_deadline = None
+        self._reset_playback()
+        self.voice.on_interrupted()
+        conectou, self._conectou_em = self._conectou_em, None
+        if conectou is not None and self._clock() - conectou >= SESSAO_ESTAVEL_S:
+            self.failures = 0
+        else:
+            await asyncio.sleep(min(2.0, MAX_BACKOFF_S))
+
     async def _handle_disconnect(self, error: BaseException) -> None:
         """Registra a queda, avisa (texto e, se for internet, o aviso gravado) e espera o backoff.
 
@@ -364,10 +426,20 @@ class LiveAssistant:
         """
         kind = tipo_de_queda(error)
         cause = getattr(error, "exceptions", [error])[0]
-        logger.error("sessao caiu (%s): %r", kind, cause)
         conectou, self._conectou_em = self._conectou_em, None
-        if conectou is not None and self._clock() - conectou >= SESSAO_ESTAVEL_S:
+        estavel = conectou is not None and self._clock() - conectou >= SESSAO_ESTAVEL_S
+        if estavel:
             self.failures = 0  # a sessao estava boa: recomeca a espera curta
+        if kind == "encerrada" and estavel:
+            # O Google fechou do jeito normal (tempo maximo da conexao) uma sessao que estava
+            # boa: volta na hora, calado e com a conversa (handle ou resumo). Nada de "caiu".
+            logger.info("o Google encerrou a conexao (%r): reconecto em silencio", cause)
+            self._reply_deadline = None
+            self._reset_playback()
+            self.voice.on_interrupted()
+            self._silencioso = True
+            return
+        logger.error("sessao caiu (%s): %r", kind, cause)
         self.failures += 1
         wait = min(2**self.failures, MAX_BACKOFF_S)
         self._reply_deadline = None
@@ -447,17 +519,75 @@ class LiveAssistant:
         while not self.audio_queue.empty():
             self.audio_queue.get_nowait()
 
+    def _conferir_recusa_da_retomada(self, error: BaseException) -> None:
+        """Sessao aberta com handle/resumo caiu logo, sem mensagem e sem ser rede: recusada.
+
+        Handle recusado: a proxima tentativa vai com o resumo. Resumo recusado (modelo sem
+        historico inicial): segue sem reenviar a conversa. Nunca levanta.
+        """
+        try:
+            plano = self._plano
+            if plano.vazio or self._mensagens_sessao:
+                return
+            conectou = self._conectou_em
+            if conectou is not None and self._clock() - conectou >= RECUSA_RETOMADA_S:
+                return
+            if tipo_de_queda(error) in ("rede", "chave", "audio", "cota"):
+                return
+            if plano.handle is not None:
+                self._memoria.handle_recusado()
+            elif plano.historico:
+                self._memoria.historico_recusado()
+        except Exception:  # noqa: BLE001 - conferir nunca para o laco
+            logger.debug("falha ao conferir a recusa da retomada", exc_info=True)
+
+    async def _abrir_com_historico(self, session: Any, plano: retomada.Plano) -> None:
+        """Plano B: manda o resumo das ultimas falas como historico inicial (antes do audio).
+
+        ``turn_complete=True`` encerra o historico inicial; com
+        ``initial_history_in_client_content`` ele NAO dispara resposta do modelo (veja
+        ``types.HistoryConfig`` da SDK). So aqui, logo ao abrir: no meio da conversa o
+        ``send_client_content`` trava o Gemini 3.1 Flash Live.
+        """
+        if not plano.historico:
+            return
+        enviar = getattr(session, "send_client_content", None)
+        if not callable(enviar):
+            logger.debug("sessao sem send_client_content: resumo nao reenviado")
+            return
+        await enviar(turns=list(plano.historico), turn_complete=True)
+        logger.info("conversa anterior reenviada como historico inicial")
+
     async def _session(self) -> None:
         """Uma sessao Live: conecta (com tempo maximo), avisa se voltou de queda e roda tudo."""
         self._reply_deadline, self._turn_answered = None, False
+        self._go_away_prazo = None
+        self._mensagens_sessao = 0
+        self._conectou_em = None  # "estavel?" e "recusou?" valem so para esta conexao
+        self._plano = plano = self._memoria.plano()
+        silencioso, self._silencioso = self._silencioso, False
+        try:
+            await self._conectar_e_rodar(plano, silencioso)
+        finally:
+            self._memoria.caiu()
+
+    async def _conectar_e_rodar(self, plano: retomada.Plano, silencioso: bool) -> None:
+        config = self._config_da_conexao(plano)
         async with contextlib.AsyncExitStack() as stack:
             session = await asyncio.wait_for(
                 stack.enter_async_context(
-                    self.client.aio.live.connect(model=self.settings.live_model, config=self.config)
+                    self.client.aio.live.connect(model=self.settings.live_model, config=config)
                 ),
                 timeout=CONNECT_TIMEOUT_S,
             )
-            if self.failures:  # voltou de uma queda: ele mesmo avisa, em voz
+            self._marcar_conectado()
+            self._memoria.conectou()
+            if plano.handle is not None:
+                logger.info("retomando a conversa anterior (sessao retomada)")
+            await self._abrir_com_historico(session, plano)
+            if silencioso and not self.failures:
+                logger.info("conexao renovada em silencio")  # o senhor nem percebe
+            elif self.failures:  # voltou de uma queda: ele mesmo avisa, em voz
                 await _enviar_texto(session, RECONNECT_NOTICE)
                 self._arm_reply_deadline()  # texto enviado: espera a resposta dele
                 logger.info("reconectado apos %d queda(s)", self.failures)
@@ -467,7 +597,6 @@ class LiveAssistant:
                     "Fale! Ctrl+C para sair."
                 )
                 logger.info("sessao iniciada, voz: %s", self.voice_label)
-            self._marcar_conectado()
             self._notify_optional("on_state", "listening")
             self._sessao = session
             tela.CAIXA.abrir()  # so com sessao de voz a IA pode pedir para olhar a tela
@@ -492,6 +621,37 @@ class LiveAssistant:
             tasks.create_task(self.voice.run())
             tasks.create_task(self._watch_reply())
             tasks.create_task(self._anunciar_lembretes(session))
+            tasks.create_task(self._vigiar_go_away())
+
+    def _receber_go_away(self, go_away: Any) -> None:
+        """O Google vai fechar a conexao: marca ate quando da para esperar o turno acabar."""
+        restante = retomada.segundos_do_go_away(go_away)
+        prazo = self._clock() + max(0.0, restante - retomada.GO_AWAY_MARGEM_S)
+        if self._go_away_prazo is None or prazo < self._go_away_prazo:
+            self._go_away_prazo = prazo
+        logger.info("go_away do Google: conexao acaba em %.0f s; renovo antes", restante)
+
+    async def _vigiar_go_away(self) -> None:
+        """Depois do go_away, troca de conexao assim que ninguem estiver conversando (e o estado
+        puder ser retomado) ou no limite do prazo, o que vier primeiro."""
+        while True:
+            await asyncio.sleep(WATCHDOG_STEP_S)
+            prazo = self._go_away_prazo
+            if prazo is None:
+                continue
+            livre = not self._ocupado_na_conversa() and self._memoria.retomavel
+            if livre or self._clock() >= prazo:
+                raise ReconexaoPlanejada("go_away do servidor")
+
+    def _ocupado_na_conversa(self) -> bool:
+        """True com conversa em andamento: ele falando, resposta pendente ou acao rodando."""
+        return (
+            self.speaking
+            or self._reply_deadline is not None
+            or self._tools_running()
+            or not self.audio_queue.empty()
+            or self._clock() < self._surdo_ate
+        )
 
     # ------------------------------------------------------------------ lembretes
     def _inscrever_lembretes(self) -> Any:
@@ -728,16 +888,36 @@ class LiveAssistant:
             raise
 
     async def _receive(self, session: Any) -> None:
-        """Recebe audio, transcricoes e pedidos de ferramenta do modelo."""
+        """Recebe audio, transcricoes e pedidos de ferramenta do modelo.
+
+        Tambem guarda cada turno (transcricoes) na memoria da conversa, recebe o ``go_away`` e
+        os handles de retomada. Se a sessao cair no meio de um turno, o pedaco ja ouvido entra
+        na memoria assim mesmo.
+        """
+        falas = ["", ""]  # [o senhor, o Jarvis] do turno atual
+        try:
+            await self._receber_mensagens(session, falas)
+        finally:
+            self._memoria.registrar_turno(falas[0], falas[1])
+
+    async def _receber_mensagens(self, session: Any, falas: list[str]) -> None:
         user_text, jarvis_text = "", ""
         while True:
             async for message in session.receive():
                 # Cede a vez ao loop: sem isso, mensagens que chegam em rajada seguram a voz
                 # (ElevenLabs) e o alto-falante ate o Gemini terminar a resposta inteira.
                 await asyncio.sleep(0)
+                self._mensagens_sessao += 1
+                go_away = getattr(message, "go_away", None)
+                if go_away is not None:
+                    self._receber_go_away(go_away)
+                update = getattr(message, "session_resumption_update", None)
+                if update is not None:
+                    self._memoria.atualizar(update)
                 content = message.server_content
                 if content and content.input_transcription and content.input_transcription.text:
                     user_text += content.input_transcription.text
+                    falas[0] = user_text
                     self._heard_at, self._answer_logged = time.monotonic(), False
                     if content.input_transcription.text.strip():
                         self._barreira_externa("nova_fala_do_senhor")  # ordem nova do senhor
@@ -758,6 +938,7 @@ class LiveAssistant:
                     continue
                 if content.output_transcription and content.output_transcription.text:
                     jarvis_text += content.output_transcription.text
+                    falas[1] = jarvis_text
                     self.voice.on_model_text(content.output_transcription.text)
                 if content.interrupted:  # o senhor falou por cima: para de tocar
                     logger.info(
@@ -775,7 +956,9 @@ class LiveAssistant:
                     self.voice.on_turn_complete()
                     self._print_turn(user_text, jarvis_text)
                     self._notify_turn(user_text, jarvis_text)
+                    self._memoria.registrar_turno(user_text, jarvis_text)
                     user_text, jarvis_text = "", ""
+                    falas[0] = falas[1] = ""
             # Uma sessao estranha que termina o receive() sem mensagem nao pode girar sem
             # ceder a vez (congelaria o loop inteiro: microfone, voz e janela).
             await asyncio.sleep(0)

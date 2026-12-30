@@ -18,10 +18,14 @@ UI = SRC / "jarvis" / "ui"
 ICONE = UI / "jarvis.ico"
 ORB_HTML = UI / "orb.html"
 VISUAIS = UI / "visuais"
+LIB = UI / "lib"  # Three.js (copia local fixa), a licenca dele e a base 3D
+THREE = LIB / "three.min.js"
+BASE3D = LIB / "base3d.js"
+TERCEIROS = RAIZ / "THIRD_PARTY.md"
 AMOSTRAS = UI / "amostras"
 AVISOS = SRC / "jarvis" / "avisos"  # avisos gravados (internet/ElevenLabs), tocados offline
 
-for obrigatorio in (ORB_HTML, ICONE, VISUAIS):
+for obrigatorio in (ORB_HTML, ICONE, VISUAIS, THREE, BASE3D, TERCEIROS):
     if not obrigatorio.exists():
         raise SystemExit(f"Arquivo obrigatorio nao encontrado: {obrigatorio}")
 
@@ -30,6 +34,8 @@ datas = [
     (str(ICONE), "jarvis/ui"),
 ]
 datas += [(str(js), "jarvis/ui/visuais") for js in sorted(VISUAIS.glob("*.js"))]
+datas += [(str(arq), "jarvis/ui/lib") for arq in sorted(LIB.glob("*")) if arq.is_file()]
+datas.append((str(TERCEIROS), "."))
 amostras = sorted(AMOSTRAS.glob("*.wav"))
 if not amostras:
     print("AVISO: nenhuma amostra de voz em src/jarvis/ui/amostras (rode scripts/gerar_amostras_voz.py).")

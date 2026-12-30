@@ -1,339 +1,122 @@
-/* Visual "esfera" — Esfera Holográfica dourada (paleta aurora).
- * Meridianos em 3 grupos girando em 3D (projeção ortográfica leve), anéis de latitude,
- * duas faixas giroscópio tracejadas, filamentos de energia piscando, faíscas na casca e
- * um "olho" central que respira. Caixa de referência 680x580, raio 235.
- */
-(function () {
-  "use strict";
+/* Esfera Holográfica: refeita do zero. De fora para dentro: anéis de giroscópio, coroa que
+ * dança com a voz, grade de linhas, malha geodésica, casca de pontos, filamentos e o núcleo. */
+window.JarvisVisuais.registrar({
+  id: "esfera",
+  nome: "Esfera Holográfica",
+  descricao: "Esfera de luz em camadas, com anéis que reagem à voz.",
+  paleta: "aurora",
+  hud: true,
+  enquadrar: [1.62, 1.56], seguir: 0.4,
+  criar3d(f) {
+    const { T, cores: c } = f, r = f.sorteio(77), PI2 = Math.PI * 2;
+    const uFala = f.u(0), uPen = f.u(0), uOuv = f.u(0), uAc = f.u(f.cor(c.falando));
+    const u = { uFala, uPen, uOuv, uAc, uOu: f.u(f.cor("#FFE3A3")), uAm: f.u(f.cor(c.falando)), uCi: f.u(f.cor(c.ouvindo)) };
+    const VAR = "uniform float uFala, uPen, uOuv; uniform vec3 uAc, uOu, uAm, uCi; varying vec3 vC; varying float vA;";
+    const FRENTE = "float frente(vec3 p){ return smoothstep(-.95, .9, (modelViewMatrix * vec4(p, 0.)).z); }";
+    // faixa de luz que varre a esfera de cima a baixo
+    const VARRE = "float varre(float y){ float d = y - (1. - 2. * fract(uT * .16)) * 1.15; return exp(-d * d * 90.) + .35 * exp(-max(0., d) * 5.) * step(0., d); }";
 
-  var OURO_CLARO = "#FFE3A3";
-  var AMBAR_PADRAO = "#FFB23F";
-  var R = 235;
-  var CAIXA_L = 600;
-  var CAIXA_A = 590;
-  var GRAU = Math.PI / 180;
+    // 1. grade de meridianos e paralelos
+    const lp = [], SEG = 96;
+    const arco = (fn) => { for (let s = 0; s < SEG; s++) lp.push(...fn((s / SEG) * PI2), ...fn(((s + 1) / SEG) * PI2)); };
+    for (let m = 0; m < 12; m++) { const a = (m / 12) * Math.PI; arco((t) => [Math.cos(a) * Math.cos(t), Math.sin(t), Math.sin(a) * Math.cos(t)]); }
+    for (let l = 1; l < 12; l++) { const la = (l / 12 - 0.5) * Math.PI, R = Math.cos(la), y = Math.sin(la); arco((t) => [Math.cos(t) * R, y, Math.sin(t) * R]); }
+    const gG = new T.BufferGeometry(); f.attr(gG, "position", lp, 3);
+    const grade = f.linhas(gG, `${VAR}${FRENTE}${VARRE}
+      void main(){ float v = varre(position.y); vC = mix(uAm, uOu, clamp(v, 0., 1.)); vA = (.1 + .16 * frente(position) + v * .55 + uNivel * .12) * (.25 + .75 * frente(position));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position * (1. + uNivel * .03), 1.); }`, u);
 
-  // quadros-chave do piscar dos filamentos (fração, opacidade)
-  var FLK_T = [0, 0.1, 0.14, 0.18, 0.4, 1];
-  var FLK_V = [0.05, 1, 0.3, 0.9, 0.1, 0.05];
-  function piscar(f) {
-    f = f - Math.floor(f);
-    for (var i = 1; i < FLK_T.length; i++) {
-      if (f <= FLK_T[i]) {
-        var u = (f - FLK_T[i - 1]) / (FLK_T[i] - FLK_T[i - 1]);
-        return FLK_V[i - 1] + (FLK_V[i] - FLK_V[i - 1]) * u;
-      }
+    // 2. malha geodésica por dentro, que se deforma com a voz
+    const gW = new T.WireframeGeometry(new T.IcosahedronGeometry(0.8, 5));
+    const malha = f.linhas(gW, `${VAR}${FRENTE}
+      void main(){ vec3 d = normalize(position); float h = sin(d.x * 6. + uT * 2.) * sin(d.y * 7. - uT * 1.6) * sin(d.z * 6. + uT * 1.2);
+        vec3 p = d * (.8 + h * (.03 + .16 * uNivel)); vC = mix(uAc, uOu, clamp(h * 2. + .2, 0., 1.));
+        vA = (.05 + .2 * max(0., h) + .12 * uNivel) * (.2 + .8 * frente(d)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`, u);
+
+    // 3. casca de pontos
+    const N = 5200, pp = new Float32Array(N * 3), pk = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) {
+      const y = r() * 2 - 1, a = r() * PI2, s = Math.sqrt(1 - y * y), fora = r() < 0.12, R = fora ? 1.03 + r() * r() * 0.3 : 0.97 + r() * 0.04;
+      pp.set([Math.cos(a) * s * R, y * R, Math.sin(a) * s * R], i * 3); pk[i * 2] = r(); pk[i * 2 + 1] = fora ? 0.5 : 1;
     }
-    return FLK_V[0];
-  }
+    const gP = new T.BufferGeometry(); f.attr(gP, "position", pp, 3); f.attr(gP, "aK", pk, 2);
+    const pontos = f.pontos(gP, `attribute vec2 aK; ${VAR}${FRENTE}${VARRE}
+      void main(){ float v = varre(position.y), fr = frente(position); float faisca = pow(.5 + .5 * sin(uT * (1.5 + aK.x * 2.) + aK.x * 90.), 12.);
+        vC = mix(uAm, uOu, clamp(v + faisca + aK.x * .3, 0., 1.)); vC = mix(vC, uAc, .35 * step(.7, aK.x));
+        vA = (.2 + .3 * aK.x + faisca * .6 + v * .5 + uNivel * .35) * (.15 + .85 * fr) * aK.y;
+        vec3 p = position * (1. + uNivel * .1 * aK.x * (1.6 - aK.y));
+        vec4 mv = modelViewMatrix * vec4(p, 1.); gl_PointSize = max(1.6, (.011 + .012 * faisca + .006 * v) * uPx / -mv.z); gl_Position = projectionMatrix * mv; }`, u);
 
-  function rnd(semente) {
-    var s = semente >>> 0;
-    return function () {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
+    // 4. filamentos de energia do núcleo até a casca
+    const fp = [], fk = [], NF = 46, SF = 22, d = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3();
+    for (let i = 0; i < NF; i++) {
+      d.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(); e1.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(d).normalize(); e2.crossVectors(d, e1);
+      const s1 = r() * 9, s2 = r() * 9, fase = r(), pt = (t) => {
+        const R = 0.2 + t * 0.76, w = Math.sin(t * Math.PI) * 0.11, x = f.ruido(t * 4 + s1, i, 0) * w * 2, y = f.ruido(t * 4 + s2, i, 5) * w * 2;
+        return [d.x * R + e1.x * x + e2.x * y, d.y * R + e1.y * x + e2.y * y, d.z * R + e1.z * x + e2.z * y];
+      };
+      for (let s = 0; s < SF; s++) { fp.push(...pt(s / SF), ...pt((s + 1) / SF)); fk.push(s / SF, fase, (s + 1) / SF, fase); }
+    }
+    const gF = new T.BufferGeometry(), uFT = f.u(0); f.attr(gF, "position", fp, 3); f.attr(gF, "aK", fk, 2);
+    const filam = f.linhas(gF, `attribute vec2 aK; uniform float uFT; ${VAR}
+      void main(){ float ciclo = fract(uFT * (.35 + aK.y * .3) + aK.y * 7.); float x = ciclo * 1.6 - aK.x; float luz = step(0., x) * exp(-x * 4.5);
+        vC = mix(uAc, uOu, luz); vA = luz * (.55 + uNivel * .9) + .025; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, Object.assign({ uFT }, u));
+
+    // 5. núcleo: bolinha de pontos densa
+    const NN = 1300, np = new Float32Array(NN * 3), nk = new Float32Array(NN);
+    for (let i = 0; i < NN; i++) { const y = 1 - (i / (NN - 1)) * 2, s = Math.sqrt(1 - y * y), a = i * 2.39996; np.set([Math.cos(a) * s, y, Math.sin(a) * s], i * 3); nk[i] = r(); }
+    const gN = new T.BufferGeometry(); f.attr(gN, "position", np, 3); f.attr(gN, "aF", nk, 1);
+    const nucleo = f.pontos(gN, `attribute float aF; ${VAR}${FRENTE}
+      void main(){ float h = sin(position.x * 5. + uT * 3.) * sin(position.y * 5. - uT * 2.) * sin(position.z * 5. + uT * 2.);
+        vec3 p = position * (.17 + .012 * sin(uT * 1.8) + uNivel * (.07 + .09 * h + .03 * aF)); vC = mix(uAc, uOu, .35 + .65 * aF);
+        vA = .22 + .6 * frente(position); vec4 mv = modelViewMatrix * vec4(p, 1.); gl_PointSize = max(1.6, .012 * uPx / -mv.z); gl_Position = projectionMatrix * mv; }`, u);
+
+    // 6. coroa: barrinhas ao redor que sobem com a voz
+    const NB = 200, bp = [], bk = [];
+    for (let i = 0; i < NB; i++) for (let e = 0; e < 2; e++) { bp.push(Math.cos((i / NB) * PI2), Math.sin((i / NB) * PI2), 0); bk.push(i / NB, e); }
+    const gB = new T.BufferGeometry(); f.attr(gB, "position", bp, 3); f.attr(gB, "aK", bk, 2);
+    const coroa = f.linhas(gB, `attribute vec2 aK; ${VAR}
+      void main(){ float a = abs(aK.x - .5) * 2.; float onda = .5 + .5 * sin(a * 26. + uT * 7.) * sin(a * 11. - uT * 4.6);
+        float alt = .012 + uNivel * .2 * onda * (.4 + .6 * a); vC = mix(uAc, uOu, aK.y * .6); vA = .28 + .5 * uNivel - .12 * aK.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position * (1.17 + aK.y * alt), 1.); }`, u);
+
+    // 7. anéis de giroscópio (chatos, com riscos e trechos cheios)
+    const anel = (raio, larg, corte, forca) => {
+      const m = f.material("varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+        `uniform float uT, uNivel, uPx, uOff; uniform vec3 uErro, uAm, uOu, uAc; varying vec2 vP;
+        void main(){ float a = atan(vP.y, vP.x) / 6.28318 + .5, q = (length(vP) - ${(raio).toFixed(3)}) / ${larg.toFixed(3)};
+          float aa = mix(${corte}, .42, clamp(fwidth(q) * 1.6 - .25, 0., 1.)); float brilho = pow(.5 + .5 * sin(a * 6.28318 - uT * .9), 6.); vec3 c = mix(uAm, uOu, brilho); c = mix(c, uErro, uOff);
+          gl_FragColor = vec4(c * aa * (${forca.toFixed(2)} + brilho * .6 + uNivel * .4), 1.); }`, u, { side: T.DoubleSide });
+      return new T.Mesh(new T.RingGeometry(raio, raio + larg, 180, 1), m);
     };
-  }
+    const borda = "(smoothstep(.0, .06, q) * smoothstep(.16, .1, q) + smoothstep(.84, .9, q) * smoothstep(1., .94, q))";
+    const an = [
+      anel(1.3, 0.05, `${borda} + step(.62, fract(a * 180.)) * step(.3, q) * step(q, .7) * .7`, 0.3),
+      anel(1.4, 0.022, "step(.12, fract(a * 6.)) * .9", 0.28),
+      anel(1.47, 0.045, `step(.5, fract(a * 3.)) * (${borda} + .12) + step(.9, fract(a * 72.)) * .8`, 0.26),
+    ];
+    const suportes = an.map((o) => { const s = new T.Group(); s.add(o); return s; });
+    suportes[0].rotation.set(1.25, 0.2, 0); suportes[1].rotation.set(-1.0, 0.62, 0); suportes[2].rotation.set(1.5, -0.5, 0);
 
-  function hexA(hex, a) {
-    var h = String(hex).replace("#", "");
-    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    var v = parseInt(h, 16);
-    if (!(v >= 0)) v = 0xffffff;
-    return "rgba(" + ((v >> 16) & 255) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")";
-  }
-
-  function criar() {
-    var r = rnd(77);
-
-    // meridianos: 3 grupos x 6
-    var NM = 18;
-    var merOpac = new Float32Array(NM);
-    var merLarg = new Float32Array(NM);
-    for (var i = 0; i < NM; i++) {
-      merOpac[i] = 0.35 + r() * 0.5;
-      merLarg[i] = i % 3 === 0 ? 1.4 : 0.8;
-    }
-    var GRUPO_GIRO = [0.32, -0.21, 0.12]; // rad/s do giro 3D em torno do eixo do grupo
-    var GRUPO_DERIVA = [(Math.PI * 2) / 44, -(Math.PI * 2) / 68, (Math.PI * 2) / 120]; // giro 2D lento
-
-    var LATS = [-60, -35, -12, 12, 35, 60];
-
-    // filamentos: 26 polilinhas de 8 pontos (coordenadas locais)
-    var NF = 26;
-    var fil = new Float32Array(NF * 16);
-    var filFase = new Float32Array(NF);
-    var filVel = new Float32Array(NF);
-    for (i = 0; i < NF; i++) {
-      var a = r() * Math.PI * 2;
-      var r0 = 40 + r() * 80, r1 = 150 + r() * (R - 150);
-      for (var s = 0; s < 8; s++) {
-        var rr = r0 + ((r1 - r0) * s) / 7;
-        var aa = a + (r() - 0.5) * 0.24 + s * 0.03;
-        fil[i * 16 + s * 2] = Math.cos(aa) * rr;
-        fil[i * 16 + s * 2 + 1] = Math.sin(aa) * rr;
-      }
-      filFase[i] = r();
-      filVel[i] = 1 / (2 + r() * 2);
-    }
-
-    // faíscas: pontos numa casca 3D (raio relativo 0.55..1), girando
-    var NS = 120;
-    var fx = new Float32Array(NS), fy = new Float32Array(NS), fz = new Float32Array(NS);
-    var fr = new Float32Array(NS), ff = new Float32Array(NS), fc = new Uint8Array(NS);
-    for (i = 0; i < NS; i++) {
-      var u = r() * 2 - 1, th = r() * Math.PI * 2;
-      var rad = Math.sqrt(0.3 + r() * 0.7);
-      var sq = Math.sqrt(1 - u * u);
-      fx[i] = Math.cos(th) * sq * rad;
-      fy[i] = u * rad;
-      fz[i] = Math.sin(th) * sq * rad;
-      fr[i] = 0.6 + r() * 1.4;
-      ff[i] = r() * 6.28;
-      fc[i] = r() < 0.4 ? 1 : 0;
-    }
-
-    var TRACO_GIRO1 = [90, 18, 6, 18];
-    var TRACO_GIRO2 = [4, 8];
-    var TRACO_OLHO = [3, 5];
-    var SEM_TRACO = [];
-
-    var giro = 0, deriva = 0, pisca = 0, tAnt = -1;
-    var grads = {};
-
-    function gradOuro(ctx, raio, c1, c2, fundo) {
-      var k = raio + c1 + c2;
-      var g = grads[k];
-      if (!g) {
-        g = ctx.createRadialGradient(0, 0, 0, 0, 0, raio);
-        g.addColorStop(0, hexA(c1, 0.9));
-        g.addColorStop(0.25, hexA(c2, 0.35));
-        g.addColorStop(1, hexA(fundo, 0));
-        grads[k] = g;
-      }
-      return g;
-    }
-
-    function desenhar(ctx, q) {
-      var t = q.t || 0;
-      var dt = q.dt;
-      if (!(dt >= 0)) dt = tAnt < 0 ? 0 : Math.max(0, Math.min(0.1, t - tAnt));
-      tAnt = t;
-      var c = q.cores || {};
-      var estado = q.estado || "idle";
-      var nivel = q.nivel || 0;
-      var agit = q.agitacao == null ? 0.15 : q.agitacao;
-      var mist = q.mistura || 0;
-      var offline = estado === "offline";
-      var previa = !!q.previa;
-      var falando = estado === "speaking";
-
-      var ambar = c.falando || c.destaque || AMBAR_PADRAO;
-      var ouro = OURO_CLARO;
-      if (offline) ambar = ouro = c.erro || "#FF5C7A";
-      var acento = offline
-        ? ambar
-        : estado === "listening"
-          ? c.ouvindo || c.primaria || ambar
-          : estado === "thinking"
-            ? c.pensando || c.escura || ambar
-            : ambar;
-      var fundo = c.fundo || "#05070F";
-
-      var velo = offline ? 0.04 : 0.3 + agit * 1.7;
-      giro += dt * velo;
-      deriva += dt * (offline ? 0.05 : 0.5 + agit);
-      pisca += dt * (offline ? 0.1 : 0.6 + agit * 1.4 + (falando ? nivel * 1.5 : 0));
-      var brilho = offline ? 0.45 : 0.78 + 0.12 * mist + (falando ? 0.1 * nivel : 0);
-
-      var x = q.x || 0, y = q.y || 0, w = q.w || 680, h = q.h || 580;
-      var esc = Math.min(w / CAIXA_L, h / CAIXA_A);
-      if (!(esc > 0)) return;
-      var linhaMin = 0.55 / esc;
-
-      ctx.save();
-      ctx.translate(x + w / 2, y + h / 2);
-      ctx.scale(esc, esc);
-      ctx.lineCap = "round";
-
-      // halo âmbar
-      ctx.globalAlpha = (offline ? 0.2 : 0.3 + 0.15 * mist) + (falando ? 0.25 * nivel : 0);
-      ctx.fillStyle = gradOuro(ctx, R + 30, ouro, ambar, fundo);
-      ctx.beginPath();
-      ctx.arc(0, 0, R + 30, 0, Math.PI * 2);
-      ctx.fill();
-
-      // ---- meridianos (grandes círculos girando em 3D) ----
-      ctx.strokeStyle = ambar;
-      for (var g = 0; g < 3; g++) {
-        var tauBase = g * 38 * GRAU + deriva * GRUPO_DERIVA[g];
-        for (var k = 0; k < 6; k++) {
-          var idx = g * 6 + k;
-          var phi = (k * 30 + g * 10) * GRAU + giro * GRUPO_GIRO[g] * 3;
-          var cphi = Math.cos(phi), sphi = Math.sin(phi);
-          var rx = R * Math.abs(cphi);
-          if (rx < 0.5) rx = 0.5;
-          var tau = tauBase + k * 4 * GRAU;
-          // metade da frente: alfa em (-90°, 90°) se sin(2phi) > 0, senão a outra metade
-          var ini = sphi * cphi >= 0 ? -Math.PI / 2 : Math.PI / 2;
-          ctx.lineWidth = Math.max(merLarg[idx], linhaMin);
-          ctx.globalAlpha = merOpac[idx] * brilho;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, rx, R, tau, ini, ini + Math.PI);
-          ctx.stroke();
-          if (!previa) {
-            ctx.globalAlpha = merOpac[idx] * brilho * 0.35;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, rx, R, tau, ini + Math.PI, ini + Math.PI * 2);
-            ctx.stroke();
-          }
-        }
-      }
-
-      // ---- anéis de latitude ----
-      ctx.lineWidth = Math.max(0.7, linhaMin);
-      for (var li = 0; li < LATS.length; li++) {
-        var lat = LATS[li] * GRAU;
-        var ly = R * Math.sin(lat);
-        var lrx = R * Math.cos(lat);
-        ctx.globalAlpha = 0.45 * brilho;
-        ctx.beginPath();
-        ctx.ellipse(0, ly, lrx, lrx * 0.18, 0, 0, Math.PI);
-        ctx.stroke();
-        ctx.globalAlpha = 0.2 * brilho;
-        ctx.beginPath();
-        ctx.ellipse(0, ly, lrx, lrx * 0.18, 0, Math.PI, Math.PI * 2);
-        ctx.stroke();
-      }
-      // contorno da casca
-      ctx.globalAlpha = 0.55 * brilho;
-      ctx.lineWidth = Math.max(1.2, linhaMin);
-      ctx.beginPath();
-      ctx.arc(0, 0, R, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // ---- faixas giroscópio ----
-      ctx.save();
-      ctx.rotate(-18 * GRAU - deriva * ((Math.PI * 2) / 68));
-      ctx.setLineDash(TRACO_GIRO1);
-      ctx.lineDashOffset = -giro * 40;
-      ctx.strokeStyle = ouro;
-      ctx.globalAlpha = 0.18 * brilho;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, R + 18, 70, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 0.95 * brilho;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.save();
-      ctx.rotate(32 * GRAU + deriva * ((Math.PI * 2) / 44));
-      ctx.setLineDash(TRACO_GIRO2);
-      ctx.lineDashOffset = giro * 25;
-      ctx.strokeStyle = ambar;
-      ctx.globalAlpha = 0.85 * brilho;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, R - 30, 48, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      ctx.setLineDash(SEM_TRACO);
-
-      // ---- filamentos de energia ----
-      ctx.save();
-      ctx.rotate(deriva * ((Math.PI * 2) / 120));
-      ctx.strokeStyle = ouro;
-      ctx.lineJoin = "round";
-      var forca = offline ? 0.25 : falando ? 0.55 + 0.6 * nivel : estado === "thinking" ? 0.95 : 0.7;
-      var nf = previa ? 12 : NF;
-      for (var fi = 0; fi < nf; fi++) {
-        var op = piscar(pisca * filVel[fi] * 1.3 + filFase[fi]) * forca;
-        if (op < 0.04) continue;
-        var o = fi * 16;
-        for (var passe = 0; passe < 2; passe++) {
-          ctx.globalAlpha = Math.min(1, op * (passe === 0 ? 0.25 : 1));
-          ctx.lineWidth = passe === 0 ? 4.5 : Math.max(1.1, linhaMin);
-          ctx.beginPath();
-          ctx.moveTo(fil[o], fil[o + 1]);
-          for (var s2 = 1; s2 < 8; s2++) ctx.lineTo(fil[o + s2 * 2], fil[o + s2 * 2 + 1]);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-
-      // ---- faíscas na casca (rotação 3D em torno de eixo inclinado) ----
-      var ang = giro * 0.9;
-      var ca = Math.cos(ang), sa = Math.sin(ang);
-      var ct = Math.cos(0.35), st = Math.sin(0.35);
-      var ns = previa ? 50 : NS;
-      for (var cor2 = 0; cor2 < 2; cor2++) {
-        ctx.fillStyle = cor2 ? ouro : ambar;
-        for (i = 0; i < ns; i++) {
-          if (fc[i] !== cor2) continue;
-          var px = fx[i] * ca + fz[i] * sa;
-          var pz = -fx[i] * sa + fz[i] * ca;
-          var py = fy[i] * ct - pz * st;
-          pz = fy[i] * st + pz * ct;
-          var prof = 0.45 + 0.55 * (pz * 0.5 + 0.5);
-          var bl = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * (2.6 + agit * 3) + ff[i]));
-          ctx.globalAlpha = bl * prof * brilho;
-          var raio = fr[i] * (0.7 + 0.3 * prof);
-          ctx.beginPath();
-          ctx.arc(px * R, py * R, raio, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // ---- olho central ----
-      var resp = 1 + 0.06 * Math.sin(t * ((Math.PI * 2) / 3) * (offline ? 0.2 : 1 + agit));
-      if (falando) resp += nivel * 0.22;
-      else if (estado === "listening") resp += nivel * 0.1;
-      ctx.save();
-      ctx.scale(resp, resp);
-      ctx.globalAlpha = offline ? 0.5 : 0.9 + (falando ? 0.1 * nivel : 0);
-      ctx.fillStyle = gradOuro(ctx, 56, ouro, ambar, fundo);
-      ctx.beginPath();
-      ctx.arc(0, 0, 56, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.setLineDash(TRACO_OLHO);
-      ctx.lineDashOffset = -giro * 12;
-      ctx.strokeStyle = acento;
-      ctx.lineWidth = Math.max(1, linhaMin);
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.arc(0, 0, 44, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash(SEM_TRACO);
-      ctx.strokeStyle = ouro;
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = 2.4;
-      if (!previa) {
-        ctx.shadowColor = ambar;
-        ctx.shadowBlur = 10 * esc + (falando ? 8 * nivel * esc : 0);
-      }
-      ctx.beginPath();
-      ctx.arc(0, 0, 30, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = ouro;
-      ctx.beginPath();
-      ctx.arc(0, 0, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.restore();
-    }
-
-    return { desenhar: desenhar };
-  }
-
-  window.JarvisVisuais.registrar({
-    id: "esfera",
-    nome: "Esfera Holográfica",
-    descricao: "Esfera dourada de meridianos girando, com filamentos de energia.",
-    paleta: "aurora",
-    hud: true,
-    criar: criar,
-  });
-})();
+    const halo = f.halo(2.2, c.falando, 0.25), miolo = f.halo(0.85, "#FFE3A3", 0.7);
+    const bola = new T.Group(); bola.rotation.z = 0.28; bola.add(grade, pontos);
+    f.raiz.add(halo, miolo, bola, malha, filam, nucleo, coroa, ...suportes); f.cena.add(f.estrelas(260, c.falando, 6));
+    const cAm = f.cor(c.falando), cCi = f.cor(c.ouvindo), cVi = f.cor(c.pensando);
+    return {
+      qualidade(q) { gP.setDrawRange(0, Math.floor(N * q)); malha.visible = q > 0.5; },
+      quadro(q) {
+        const { p, dt } = q, v = 1 + 2.2 * p.pen + 0.5 * p.fal + q.nivel;
+        uFala.value = p.fal; uPen.value = p.pen; uOuv.value = p.ouv;
+        uAc.value.copy(cAm).lerp(cCi, p.ouv * 0.85).lerp(cVi, p.pen * 0.85);
+        bola.rotation.y += dt * 0.18 * v; malha.rotation.y -= dt * 0.13 * v; malha.rotation.x += dt * 0.07 * v;
+        nucleo.rotation.y += dt * 0.6 * v; filam.rotation.y += dt * 0.1 * v; filam.rotation.z += dt * 0.05 * v;
+        uFT.value += dt * (1 + p.pen + 1.5 * q.nivel);
+        an[0].rotation.z += dt * 0.2 * v; an[1].rotation.z -= dt * 0.32 * v; an[2].rotation.z += dt * 0.12 * v;
+        suportes[0].rotation.x = 1.25 + Math.sin(q.t * 0.3) * 0.12; suportes[1].rotation.y = 0.62 + Math.sin(q.t * 0.23) * 0.2; suportes[2].rotation.x = 1.5 + Math.sin(q.t * 0.19 + 1) * 0.15;
+        halo.material.uniforms.uF.value = 0.2 + q.nivel * 0.25;
+        miolo.material.uniforms.uF.value = 0.42 + q.nivel * 0.55;
+        miolo.material.uniforms.uCor.value.set("#FFE3A3").lerp(uAc.value, 0.35);
+      },
+    };
+  },
+});

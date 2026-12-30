@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 1.0.2 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 1.1.0 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz
@@ -245,6 +245,7 @@ preferencias.json (salvo) --------+    (.env > salvo > "galaxia")         {visua
                                                                                  |
 orb.html ----------------------------------------------------------------> montar_html()
    /*JARVIS_CONFIG*/      <-- "window.JARVIS_CONFIG = {...};" (JSON, "</" escapado)
+   <!--JARVIS_LIBS-->     <-- ui/lib/three.min.js e base3d.js, como texto (não executa ainda)
    <!--JARVIS_VISUAIS-->  <-- um <script> por ui/visuais/*.js, em ordem alfabética
                                                                                  |
                                                                                  v
@@ -256,19 +257,36 @@ orb.html ----------------------------------------------------------------> monta
    `montar_config()` usa `preferencias.VISUAL_PADRAO` (`galaxia`, a Galáxia Neural) e marca
    `primeiraVez: true` só como informação: a janela abre direto no visual e a tela de escolha
    aparece apenas pelo botão "Trocar visual" (ou "Escolher visual" no assistente e na
-   engrenagem). No `orb.html`, id desconhecido também cai na `galaxia`; um visual que **falha**
-   (erro ao criar ou desenhar) cai no `globo`, o mais simples, e o `globo` cai num círculo de
-   reserva.
+   engrenagem). Um id que não existe (ou um visual removido na 1.1.0, como `reator`)
+   também abre na `galaxia`. Um visual que **falha**, ou um computador sem WebGL, mostra a
+   `RESERVA`: uma esfera de pontos em Canvas 2D, com os mesmos painéis.
 2. `config` é o mesmo objeto de `estado_config()` (sem chaves: só `chave_final`), e
    `precisaConfigurar` diz se o assistente de configuração deve abrir.
-3. `montar_html()` troca os dois marcadores do `orb.html`. Se um marcador faltar, a página segue
+3. `montar_html()` troca os três marcadores do `orb.html`. Se um marcador faltar, a página segue
    sem aquela parte e fica um aviso no log (a janela nunca deixa de abrir por isso).
 4. Cada `visuais/<id>.js` chama `JarvisVisuais.registrar({id, nome, descricao, paleta, hud,
-   criar()})`. A lista oficial de ids é `preferencias.VISUAIS`, e um teste garante que cada id
+   criar3d(f)})` (os rostos, em Canvas 2D, usam `criar()`). A lista oficial de ids é `preferencias.VISUAIS`, e um teste garante que cada id
    tem o seu `.js` e vice-versa.
 5. Quando a pessoa escolhe um visual, a página chama `salvar_visual(id)` (um dos 22 métodos da
    ponte): ele valida o id e grava de forma atômica, sem apagar outras chaves. Nunca levanta
    erro: devolve `False`.
+
+**3D (Three.js).** A CSP proíbe carregar arquivos, então o Three.js entra na própria página, dentro
+de `<script type="text/plain">`: o navegador só guarda o texto. O `orb.html` executa esses blocos em
+`obterPalco()`, depois que a tela de início apareceu (com o rosto de uma personalidade, nem executa).
+A `lib/base3d.js` cria **um** palco WebGL no canvas `#cena3d`, por cima do `#cena` (2D, usado pelos
+rostos e pela reserva), e o mesmo palco desenha as prévias da tela de escolha. Ela mede os quadros
+por segundo e desce de qualidade (alta, média, baixa, mínima) depois de dois segundos seguidos abaixo
+de 45. A mínima desenha no máximo 30 quadros por segundo, para sobrar processador para a voz; sem
+placa de vídeo (desenho pelo processador), o visual já começa nela.
+A versão é a 0.159.0 porque é a última com arquivo único, sem módulos ES. O WebView2 recusa páginas
+perto de 2 MB (mediu-se: abre com 1,5 e recusa com 1,9 milhão de caracteres); a página tem cerca de
+1 milhão, e um teste vigia isso.
+
+**Tela de início.** `#splash` é o primeiro elemento da página e tem script próprio
+(`window.JarvisSplash`). Mostra cada etapa por pelo menos 1,1 s (cerca de 3,5 s no
+total, de propósito), espera o visual carregar e sai sozinha em até 12 s
+mesmo que o resto da página dê erro.
 
 **Paletas.** Cada visual declara uma `paleta`; o `orb.html` aplica as mesmas cores em três
 lugares: variáveis CSS (`body[data-paleta=...]`, para o painel e os textos), o objeto
@@ -278,9 +296,9 @@ tempo e gráficos, via `corEstado()`/`corGrafico()`). Todas têm as chaves `fund
 
 | Paleta | Visuais | Base | Ouvindo / Pensando / Falando |
 |---|---|---|---|
-| `petroleo` | globo, cortex, reator, holograma | fundo `#030605`, primária `#2FB5A8`, destaque limão `#C6F000` | primária / primária / destaque |
+| `petroleo` | globo | fundo `#030605`, primária `#2FB5A8`, destaque limão `#C6F000` | primária / primária / destaque |
 | `aurora` | mapa, esfera, cerebro | fundo `#05070F`, texto `#E6F1FF` | `#38E1FF` / `#8B7CFF` / `#FFB23F` |
-| `aura` | aura | fundo `#02040B`, primária `#2F7BFF`, ouro `#FFD25A` | `#7DB8FF` / `#2F7BFF` / `#FFD25A` |
+| `aura` | nenhum (só cor do painel) | fundo `#02040B`, primária `#2F7BFF`, ouro `#FFD25A` | `#7DB8FF` / `#2F7BFF` / `#FFD25A` |
 | `nuvem` | galaxia | Transformative Teal (WGSN/Coloro 2026) + Cloud Dancer (Pantone 2026): fundo `#041012`, superfície `#08201F`, linha `#12403D`, texto `#F0EEE9`, texto2 `#8FB8B2`, primária `#2BA79B`, escura `#1E7F7A`, clara `#9FE3DA`, destaque `#F0EEE9`, erro `#FF6B6B` | `#5FC8BE` / `#9FE3DA` / `#F0EEE9` |
 
 Na `nuvem`, o texto principal tem contraste 16,6:1 sobre o fundo e o secundário 8,9:1 (7,8:1
@@ -327,8 +345,9 @@ lógica de voz.
 | `jarvis/os_integration/windows.py` | Tudo que fala direto com o Windows: listar janelas do Alt+Tab, fechar janela (WM_CLOSE), encerrar processo, caixa de confirmação Sim/Não, caixa de mensagem, instância única, abrir com o programa padrão. Fora do Windows, devolve valores seguros. |
 | `jarvis/ui/orb_window.py` | `montar_config()` e `montar_html()` (injeção da configuração e dos visuais) e `OrbWindow`: janela do pywebview (WebView2, 1280x760, mínimo 900x600) que implementa o `AssistantObserver`, recebe `on_mic_teste`/`on_aviso_chave` e envia tudo pela fila. Nunca derruba o assistente se a janela falhar. |
 | `jarvis/ui/api_config.py` | `ApiJs` (os 22 métodos que a página chama, incluindo `permissoes_estado`, `salvar_permissoes`, `microfone_mudo`, `testar_som`, `olhar_tela` e o aviso de versão), `estado_config()` (resumo sem chaves) e `ponte_js()` (a fachada que o pywebview recebe). |
-| `jarvis/ui/orb.html` | A "casca" da janela: assistente de 6 passos (com o passo Permissões), engrenagem com 5 abas (com a aba Permissões), tela de escolha com prévias, botão "Trocar visual", aviso "Atualizar chave", painel (conversa, volume, latência, camadas, atividade) e legenda. Sem bibliotecas nem internet. |
-| `jarvis/ui/visuais/*.js` | Um arquivo por visual (`galaxia`, `globo`, `cortex`, `reator`, `holograma`, `mapa`, `esfera`, `aura`, `cerebro`), em Canvas 2D puro. Cada um reage aos 5 estados e ao volume. |
+| `jarvis/ui/orb.html` | A "casca" da janela: assistente de 6 passos (com o passo Permissões), engrenagem com 5 abas (com a aba Permissões), tela de escolha com prévias, botão "Trocar visual", aviso "Atualizar chave", painel (conversa, volume, latência, camadas, atividade) e legenda. Também a tela de início e a reserva em 2D. Sem internet. |
+| `jarvis/ui/lib/` | `three.min.js` (Three.js 0.159.0, cópia oficial fixa, conferida por SHA-256 num teste), `three-LICENSE.txt` e `base3d.js` (palco WebGL, qualidade automática, movimento reduzido e ferramentas para montar as cenas). |
+| `jarvis/ui/visuais/*.js` | Um arquivo por visual (`galaxia`, `globo`, `mapa`, `esfera`, `cerebro`), em Three.js, e `rostos.js` (personagens, em Canvas 2D). Cada um reage aos 5 estados e ao volume. |
 | `jarvis/ui/preferencias.py` | `preferencias.json`: `VISUAIS`, `VISUAL_PADRAO`, chaves `visual`, `voz`, `nome`, `fone`, `configurado`, `fonte_voz`, `elevenlabs_voz_nome`, `permissoes`; `carregar()`, `atualizar()` e `salvar_visual()` (atômicos, nunca levantam), `nome_valido()`, `visual_inicial()`. Arquivo em `%APPDATA%\Jarvis\` no Windows ou `~/.config/jarvis/` nos outros. |
 | `jarvis/avisos.py` e `jarvis/avisos/` | Falas de aviso já gravadas (offline): `internet_<Voz>.wav` nas 8 vozes e `elevenlabs_Charon.wav`. `avisos.py` acha o arquivo certo (cai para Charon) e toca sem travar; o aviso de internet toca no máximo 1 vez a cada 30 s. Gerados por `scripts/gerar_avisos_voz.py`. |
 | `jarvis/ui/amostras/` | `<Voz>.wav` de cada voz do Google (geradas por `scripts/gerar_amostras_voz.py`). |
@@ -337,6 +356,7 @@ lógica de voz.
 | `jarvis/assistants/observer.py` | `AssistantObserver` (protocolo: estado, volume, falas, ações e latência), `NullObserver` e `pcm_level()` (volume do áudio). |
 | `jarvis/assistants/audio.py` | `AudioIO`: microfone 16 kHz e saída 24 kHz (PCM16 mono, blocos de 512). |
 | `jarvis/assistants/live_assistant.py` | `LiveAssistant`: sessão do Gemini Live, envio de áudio, fila de reprodução, chamadas de ferramenta em thread com tempo máximo, interrupção, transcrições e reconexão. Vigia o tempo de resposta: se o modelo não responder em `resposta_timeout_s` (12 s) depois da fala, toca o aviso de internet e reconecta. Conectar tem limite de 15 s; fechar microfone e alto-falante, de 1 s. Chave recusada levanta `ChaveInvalidaError` (reconectar não resolve). |
+| `jarvis/assistants/retomada.py` | `MemoriaDaSessao`: último handle de retomada do Gemini Live e as últimas falas (plano B: resumo como histórico inicial), só na memória. O `LiveAssistant` usa isso para trocar de conexão no `go_away` e continuar a conversa depois de uma queda de até 10 minutos. |
 | `jarvis/assistants/text_assistant.py` | `TextAssistant`: chat no terminal com as mesmas ferramentas e fallback de modelo. |
 | `jarvis/tools/__init__.py` | `ToolRegistry`: cria as classes, aplica o `safe_tool`, a **barreira de conteúdo externo** e a **checagem de permissão na hora da chamada**, protege a pasta do projeto **e** a pasta do usuário (`%APPDATA%\Jarvis`), expõe `functions`, `names`, `get()`, `timeout_for()`. |
 | `jarvis/tools/conteudo_externo.py` | Barreira contra *prompt injection* indireto: depois de `read_webpage`, `search_web_results`, `read_file` ou `look_at_screen` (e do botão do olho), recusa `open_website`, `web_search`, `read_webpage` e `search_web_results` até o senhor falar de novo (`nova_fala_do_senhor`, chamado pelo `LiveAssistant` na transcrição da fala e pelo `TextAssistant` a cada pergunta); lê só links que vieram exatamente de uma pesquisa. A recusa volta como frase em pt-BR. |
@@ -346,6 +366,7 @@ lógica de voz.
 | `jarvis/cofre.py` | DPAPI do Windows por `ctypes` (`proteger`/`revelar`, prefixo `dpapi:`, entropia fixa): cifra as chaves do `.env` do usuário; fora do Windows, texto puro. |
 | `jarvis/tools/system_tools.py` | `current_time` e `check_computer_health` (saúde do PC com `psutil`, só leitura: CPU, memória, disco, bateria, tempo ligado e nome dos 3 programas que mais pesam; alertas só em palavras). |
 | `jarvis/tools/app_tools.py` | `list_open_apps`, `open_app`, `close_app`. |
+| `jarvis/tools/atalhos_jogos.py` | Onde o `open_app` procura além do Menu Iniciar: Área de Trabalho, atalhos `.url` de jogos (lista fechada de protocolos) e biblioteca da Steam. Só lê, nunca abre nada. |
 | `jarvis/tools/web_tools.py` | `open_website`, `web_search`, `read_webpage`, `search_web_results`. |
 | `jarvis/tools/web_read.py` e `jarvis/tools/net_guard.py` | Leitura de páginas e PDFs da internet em texto (sem JavaScript nem cookies, com limites de tamanho e tempo) e a guarda de rede: só internet pública, conecta direto no IP já conferido (contra DNS rebinding) e confere cada redirecionamento. O texto volta marcado como conteúdo externo. Baseado no PR #1 de douglas13091982-bit. |
 | `jarvis/tools/lembrete_tools.py`, `jarvis/lembretes.py`, `jarvis/anotacoes.py`, `jarvis/notificacao.py` | Lembretes e timers (agenda persistente em `lembretes.json`, thread com relógio injetável, aviso falado pela sessão Live e notificação do Windows) e anotações num arquivo de texto do próprio Jarvis (apagar exige confirmação). |

@@ -597,6 +597,9 @@ def menu(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[st
     monkeypatch.setenv("ProgramData", str(todos))
     monkeypatch.setattr(windows, "IS_WINDOWS", True)
     monkeypatch.setattr(windows, "open_with_shell", lambda alvo: abertos.append(str(alvo)))
+    # A Area de Trabalho e a Steam de verdade deste PC ficam fora do teste.
+    monkeypatch.setattr(app_tools.atalhos_jogos, "pastas_area_de_trabalho", lambda: [])
+    monkeypatch.setattr(app_tools.atalhos_jogos, "pastas_steam", lambda: [])
     raiz = todos / "Microsoft" / "Windows" / "Start Menu" / "Programs"
     raiz.mkdir(parents=True)
     (usuario / "Microsoft" / "Windows" / "Start Menu" / "Programs").mkdir(parents=True)
@@ -659,7 +662,7 @@ def test_a3_programas_perigosos_nunca(menu, nome: str) -> None:
 @pytest.mark.parametrize("nome", ["taskmgr", "notepad2", "setup", "atualizador"])
 def test_a3_nada_do_path_nem_da_pasta_atual(menu, nome: str) -> None:
     _, abertos = menu
-    assert "nao encontrei" in AppTools().open_app(nome)
+    assert "não encontrei" in AppTools().open_app(nome)
     assert abertos == []
 
 
@@ -724,7 +727,7 @@ def test_a3_atalho_perigoso_e_recusado(
     _lnk(raiz / arquivo, alvo, argumentos, variavel)
     nome = Path(arquivo).stem
     r = AppTools().open_app(nome)
-    assert r in (app_tools.MSG_BLOQUEADO,) or "nao encontrei" in r
+    assert r in (app_tools.MSG_BLOQUEADO,) or "não encontrei" in r
     assert abertos == []
 
 

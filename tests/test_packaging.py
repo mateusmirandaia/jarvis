@@ -103,6 +103,12 @@ def test_spec_referencia_arquivos_que_existem() -> None:
     assert (UI / "orb.html").is_file()
     assert (UI / "jarvis.ico").is_file()
     assert list((UI / "visuais").glob("*.js"))
+    # Three.js, a licenca dele e a base 3D vao para o instalador e para o pacote Python
+    assert '"jarvis/ui/lib"' in SPEC.read_text(encoding="utf-8")
+    for nome in ("three.min.js", "three-LICENSE.txt", "base3d.js"):
+        assert (UI / "lib" / nome).is_file(), nome
+    projeto = (SPEC.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"ui/lib/*.js"' in projeto and '"ui/lib/*.txt"' in projeto
     assert (UI / "amostras" / "LEIA.md").is_file()
     assert (PACKAGING / "jarvis_entry.py").is_file()
 

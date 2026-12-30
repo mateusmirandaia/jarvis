@@ -31,17 +31,12 @@ logger = logging.getLogger(__name__)
 
 # Lista oficial dos visuais (um arquivo ui/visuais/<id>.js para cada um). A ordem e a da tela
 # de escolha. "galaxia" (Galaxia Neural) e o visual de entrada: a janela abre nele quando nada
-# foi escolhido. "globo" (o orb original) e o mais simples e fica como reserva quando um visual
-# falha (isso e feito no orb.html).
+# foi escolhido ou quando o salvo nao existe mais (ex.: "reator", removido na 1.1.0).
 VISUAIS: tuple[str, ...] = (
     "galaxia",
     "globo",
-    "cortex",
-    "reator",
-    "holograma",
     "mapa",
     "esfera",
-    "aura",
     "cerebro",
 )
 VISUAL_PADRAO = "galaxia"

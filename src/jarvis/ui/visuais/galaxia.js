@@ -1,395 +1,145 @@
-/* Visual "galaxia" — Galáxia Neural (paleta nuvem).
- * Galáxia espiral de 3 braços (820 pontos) girando em Transformative Teal que se fecha num
- * cérebro (2 hemisférios + cerebelo), com sinapses e impulsos em branco Cloud Dancer, e volta
- * a ser galáxia. Ciclo de ~13 s. Fiel à referência aprovada (ref_galaxia.html), portada para
- * o contrato: desenha só na área q, tudo acumulado por dt, pontos em lotes por faixa de
- * profundidade e cor, sem alocar por quadro.
- */
-(function () {
-  "use strict";
-
-  var N = 820;
-  var CICLO = 13; // segundos
-  var MAX_PULSOS = 90;
-  var DOIS_PI = Math.PI * 2;
-
-  // fallback da paleta nuvem (o shell pode ainda não ter a paleta)
-  var PADRAO = {
-    fundo: "#041012",
-    escura: "#1E7F7A",
-    primaria: "#2BA79B",
-    clara: "#9FE3DA",
-    ouvindo: "#5FC8BE",
-    destaque: "#F0EEE9",
-    erro: "#FF6B6B",
-  };
-
-  // faixas de profundidade (d = 0 longe .. 1 perto); as bordas .35 e .62 são as trocas de cor
-  // da referência (escura | primaria | clara)
-  var BORDAS = [0.175, 0.35, 0.49, 0.62, 0.75, 0.875];
-  var NB = BORDAS.length + 1; // 7 faixas + 1 lote "quente" (Cloud Dancer)
-  var FAIXA_COR = [0, 0, 1, 1, 2, 2, 2]; // 0 escura, 1 primaria, 2 clara
-  var FAIXA_D = [0.0875, 0.2625, 0.42, 0.555, 0.685, 0.8125, 0.9375];
-
-  function suave(atual, alvo, dt, taxa) {
-    return atual + (alvo - atual) * (1 - Math.exp(-dt * taxa));
-  }
-
-  function easeInOut(x) {
-    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  }
-
-  function hexRgb(hex, padrao) {
-    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-    if (!m) m = /^#?([0-9a-f]{6})$/i.exec(padrao);
-    var n = parseInt(m[1], 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-
-  function misturar(a, b, u) {
-    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-  }
-
-  function rgbStr(c) {
-    return "rgb(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + ")";
-  }
-
-  function criar() {
-    // ---- geometria (mesma semente e fórmulas da referência) ----
-    var seed = 11;
-    function rnd() {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
+/* Galáxia Neural: galáxia de 3 braços que se fecha num cérebro e volta a ser galáxia. */
+window.JarvisVisuais.registrar({
+  id: "galaxia",
+  nome: "Galáxia Neural",
+  descricao: "Galáxia de pontos que se fecha num cérebro, nas cores de 2026.",
+  paleta: "nuvem",
+  hud: true,
+  enquadrar: [1.42, 1.3], seguir: 0.28,
+  criar3d(f) {
+    const { T, cores: c } = f, r = f.sorteio(11), CICLO = 15;
+    const N = 11000;
+    const gal = new Float32Array(N * 3), k = new Float32Array(N * 4), cor = new Float32Array(N * 3);
+    const cer = f.pontosCerebro(N, r);
+    const escura = f.cor(c.escura), prim = f.cor(c.primaria), clara = f.cor(c.clara), nuvem = f.cor(c.destaque), tmp = new T.Color();
+    const gauss = () => (r() + r() + r() - 1.5) / 1.5;
+    for (let i = 0; i < N; i++) {
+      const bojo = r() < 0.2;
+      let rr, ang, y;
+      if (bojo) { rr = Math.pow(r(), 1.6) * 0.34; ang = r() * 6.2832; y = gauss() * 0.13 * (1 - rr * 2); }
+      else {
+        rr = 0.1 + Math.pow(r(), 0.85) * 1.12;
+        const solto = r() < 0.34 ? 1.25 : 0.36;
+        ang = (i % 3) * 2.0944 + Math.log(rr / 0.1) * 2.35 + gauss() * solto;
+        y = gauss() * 0.05;
+      }
+      gal[i * 3] = Math.cos(ang) * rr; gal[i * 3 + 1] = y; gal[i * 3 + 2] = -Math.sin(ang) * rr;
+      k[i * 4] = r(); k[i * 4 + 1] = Math.pow(r(), 5) * 1.5 + 0.55; k[i * 4 + 2] = cer.luz[i]; k[i * 4 + 3] = rr;
+      const u = rr / 1.3;
+      if (u < 0.3) tmp.copy(nuvem).lerp(clara, u / 0.3); else tmp.copy(clara).lerp(prim, Math.min(1, (u - 0.3) * 2.2));
+      if (r() < 0.18) tmp.lerp(escura, 0.7);
+      if (r() < 0.05) tmp.copy(nuvem);
+      cor[i * 3] = tmp.r; cor[i * 3 + 1] = tmp.g; cor[i * 3 + 2] = tmp.b;
     }
-    var gx = new Float32Array(N), gy = new Float32Array(N), gz = new Float32Array(N);
-    var bx = new Float32Array(N), by = new Float32Array(N), bz = new Float32Array(N);
-    var ph = new Float32Array(N);
-    var i, j;
-    for (i = 0; i < N; i++) {
-      ph[i] = rnd() * 6.28;
-      var braco = i % 3, rr = Math.pow(rnd(), 0.7);
-      var ang = braco * 2.094 + rr * 5.2 + (rnd() - 0.5) * 0.5;
-      var nucleo = rr < 0.12;
-      gx[i] = Math.cos(ang) * rr * 1.05;
-      gy[i] = (rnd() - 0.5) * (nucleo ? 0.18 : 0.05);
-      gz[i] = Math.sin(ang) * rr * 1.05;
-      var x, y, z;
-      if (i < 44) {
-        // cerebelo
-        var a = rnd() * 6.28, b = rnd() * 3.14;
-        x = Math.cos(a) * Math.sin(b) * 0.28;
-        y = 0.42 + Math.cos(b) * 0.16;
-        z = -0.5 + Math.sin(a) * Math.sin(b) * 0.22;
-      } else {
-        // hemisférios com sulcos
-        var lado = i % 2 ? 1 : -1, u = rnd() * 6.28, v = Math.acos(2 * rnd() - 1);
-        var ex = Math.cos(u) * Math.sin(v), ey = Math.cos(v), ez = Math.sin(u) * Math.sin(v);
-        if (lado * ex < -0.2) ex = lado * (-0.2 + (lado * ex + 0.2) * 0.15);
-        var sulco = 1 + 0.07 * Math.sin(9 * u + 3 * v) * Math.sin(7 * v);
-        x = lado * 0.06 + ex * 0.46 * sulco + lado * 0.36;
-        y = ey * 0.5 * sulco - 0.02;
-        z = ez * 0.72 * sulco * (1 + 0.08 * ey);
-      }
-      bx[i] = x * 1.05;
-      by[i] = y * 1.05;
-      bz[i] = z * 1.05;
+    const uM = f.u(0), uGiro = f.u(0), uFala = f.u(0), uOuv = f.u(0);
+    const u = { uM, uGiro, uFala, uOuv, uFrio: f.u(prim), uLuz: f.u(nuvem), uClara: f.u(clara) };
+
+    const g = new T.BufferGeometry();
+    f.attr(g, "position", gal, 3); f.attr(g, "aB", cer.pos, 3); f.attr(g, "aK", k, 4); f.attr(g, "aC", cor, 3);
+    const pontos = f.pontos(g, `
+      attribute vec3 aB, aC; attribute vec4 aK;
+      uniform float uM, uGiro, uFala, uOuv; uniform vec3 uFrio, uLuz, uClara;
+      varying vec3 vC; varying float vA;
+      void main(){
+        float m = clamp(uM * 1.6 - aK.x * .6, 0., 1.); m = m * m * (3. - 2. * m);
+        float voo = m * (1. - m) * 4.;
+        // galáxia: gira inteira e faz ondas com o microfone
+        float a = uGiro + voo * 1.3; float s = sin(a), co = cos(a);
+        vec3 gp = position;
+        gp.y += sin(aK.w * 13. - uT * 6.) * uNivel * .09 * smoothstep(.1, .5, aK.w) + sin(uT * .7 + aK.x * 40.) * .008;
+        gp.xz *= 1. + uNivel * .06;
+        gp = vec3(gp.x * co + gp.z * s, gp.y, gp.z * co - gp.x * s);
+        vec3 b = aB * (1. + uNivel * .035 * sin(aK.x * 30. + uT * 5.));
+        vec3 pos = mix(gp, b, m) + normalize(aB + .001) * voo * .16;
+        float onda = smoothstep(.75, 1., sin(aB.z * 3.2 + aB.y * 2. - uT * 2.6));
+        vec3 cb = mix(uFrio * .55, uClara, aK.z * .85);
+        cb = mix(cb, uLuz, (onda * .55 + uNivel * .4) * aK.z);
+        vC = mix(aC, cb, m);
+        float pisca = .72 + .28 * sin(uT * (1. + aK.x * 2.) + aK.x * 60.);
+        float anel = exp(-pow((aK.w - fract(uT * .45) * 1.5) * 7., 2.)) * uNivel * uOuv;
+        vA = mix(.62 * pisca + anel * 1.2, (.1 + 1.05 * aK.z * aK.z) * (.85 + .15 * pisca) * (1. + uNivel * .5), m) * (1. - .4 * uOff);
+        vec4 mv = modelViewMatrix * vec4(pos, 1.);
+        // no cérebro, os pontos de trás escurecem para dar volume
+        float frente = smoothstep(-.75, .65, (modelViewMatrix * vec4(pos, 0.)).z);
+        vA *= mix(1., .1 + 1.05 * frente, m);
+        gl_PointSize = max(1.7, mix(.0165, .0195, m) * aK.y * (1. + uNivel * .35) * uPx / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`, u);
+
+    // nuvens de gás ao longo dos braços
+    const NG = 84, gp = new Float32Array(NG * 3), gk = new Float32Array(NG * 2);
+    for (let i = 0; i < NG; i++) {
+      const rr = 0.12 + r() * 1.0, a = (i % 3) * 2.0944 + Math.log(rr / 0.1) * 2.35 + gauss() * 0.3;
+      gp[i * 3] = Math.cos(a) * rr; gp[i * 3 + 1] = gauss() * 0.03; gp[i * 3 + 2] = -Math.sin(a) * rr;
+      gk[i * 2] = 0.34 + r() * 0.34; gk[i * 2 + 1] = r();
     }
+    const gg = new T.BufferGeometry();
+    f.attr(gg, "position", gp, 3); f.attr(gg, "aK", gk, 2);
+    const gas = f.pontos(gg, `
+      attribute vec2 aK; uniform float uM, uGiro; uniform vec3 uFrio, uClara; varying vec3 vC; varying float vA;
+      void main(){ float s = sin(uGiro), co = cos(uGiro);
+        vec3 q = vec3(position.x * co + position.z * s, position.y, position.z * co - position.x * s) * (1. - uM * .45);
+        vC = mix(uFrio, uClara, aK.y * .4); vA = (.052 + uNivel * .03) * (1. - uM * .85);
+        vec4 mv = modelViewMatrix * vec4(q, 1.); gl_PointSize = aK.x * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`, u);
+    gas.renderOrder = -2;
 
-    // sinapses: vizinho mais próximo (no cérebro) de TODOS os pontos — os dois hemisférios e o
-    // cerebelo ficam ligados, com a mesma densidade de linhas da referência (~1 por ponto);
-    // pares mútuos (i↔j) entram uma vez só
-    var viz = new Int32Array(N), vizD = new Float32Array(N);
-    for (i = 0; i < N; i++) {
-      var d1 = 9, j1 = -1;
-      for (j = 0; j < N; j++) {
-        if (j === i) continue;
-        var dx = bx[i] - bx[j], dy = by[i] - by[j], dz = bz[i] - bz[j];
-        var dd = dx * dx + dy * dy + dz * dz;
-        if (dd < d1) { d1 = dd; j1 = j; }
+    // sinapses e impulsos (aparecem com o cérebro)
+    const NS = 1500, pares = f.vizinhos(cer.pos, NS, 3, 0.17), nl = pares.length / 2;
+    const lp = new Float32Array(nl * 6), lk = new Float32Array(nl * 2);
+    for (let i = 0; i < nl; i++) {
+      const fase = r();
+      for (let e = 0; e < 2; e++) {
+        const o = pares[i * 2 + e] * 3;
+        lp.set(cer.pos.subarray(o, o + 3), i * 6 + e * 3); lk[i * 2 + e] = fase;
       }
-      viz[i] = j1;
-      vizD[i] = d1;
     }
-    var tmpA = [], tmpB = [];
-    for (i = 0; i < N; i++) {
-      j = viz[i];
-      if (j < 0 || vizD[i] >= 0.03) continue;
-      if (j < i && viz[j] === i) continue;
-      tmpA.push(i);
-      tmpB.push(j);
+    const gl = new T.BufferGeometry();
+    f.attr(gl, "position", lp, 3); f.attr(gl, "aF", lk, 1);
+    const linhas = f.linhas(gl, `
+      attribute float aF; uniform float uM, uFala; uniform vec3 uFrio, uClara; varying vec3 vC; varying float vA;
+      void main(){ float acesa = pow(.5 + .5 * sin(uT * 1.7 + aF * 6.28), 6.);
+        vC = mix(uFrio, uClara, acesa); float fr = smoothstep(-.8, .6, (modelViewMatrix * vec4(position, 0.)).z);
+        vA = smoothstep(.65, 1., uM) * (.13 + .4 * acesa + uFala * uNivel * .3) * (.2 + .8 * fr);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, u);
+    const NP = 170, pa = new Float32Array(NP * 3), pb = new Float32Array(NP * 3), pk = new Float32Array(NP * 2);
+    for (let i = 0; i < NP; i++) {
+      const l = Math.floor(r() * nl) * 6;
+      pa.set(lp.subarray(l, l + 3), i * 3); pb.set(lp.subarray(l + 3, l + 6), i * 3);
+      pk[i * 2] = r(); pk[i * 2 + 1] = 0.6 + r() * 1.2;
     }
-    var NL = tmpA.length;
-    var la = Int32Array.from(tmpA), lb = Int32Array.from(tmpB);
+    const gi = new T.BufferGeometry();
+    f.attr(gi, "position", pa, 3); f.attr(gi, "aB", pb, 3); f.attr(gi, "aK", pk, 2);
+    const uPT = f.u(0), uQtd = f.u(0.4);
+    const impulsos = f.pontos(gi, `
+      attribute vec3 aB; attribute vec2 aK; uniform float uM, uPT, uQtd; uniform vec3 uLuz; varying vec3 vC; varying float vA;
+      void main(){ float t = fract(uPT * aK.y + aK.x); vC = uLuz; vA = sin(t * 3.1416) * smoothstep(.65, 1., uM) * step(aK.x, uQtd);
+        vec4 mv = modelViewMatrix * vec4(mix(position, aB, t), 1.);
+        gl_PointSize = .06 * (1. + uNivel * .7) * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`, Object.assign({ uPT, uQtd }, u));
 
-    // impulsos (pool fixo)
-    var pl = new Int32Array(MAX_PULSOS), pt = new Float32Array(MAX_PULSOS), pv = new Float32Array(MAX_PULSOS);
-    for (i = 0; i < MAX_PULSOS; i++) {
-      pl[i] = Math.floor(rnd() * NL);
-      pt[i] = rnd();
-      pv[i] = 0.6 + rnd() * 1.2;
-    }
+    const halo = f.halo(1.75, c.escura, 0.5), nucleo = f.halo(0.62, c.clara, 0.7);
+    const eixo = new T.Group();
+    eixo.add(gas, pontos, linhas, impulsos, nucleo);
+    f.raiz.add(halo, eixo); f.cena.add(f.estrelas(420, c.clara, 3));
 
-    // buffers do quadro
-    var P = new Float32Array(N * 3);
-    var faixa = new Uint8Array(N);
-
-    // ---- cores (recalculadas só quando a paleta muda) ----
-    // OFF_PASSOS tons entre a cor normal e a cor de alerta, para o offline entrar sem salto
-    var OFF_PASSOS = 12;
-    var cor = { chave: null, banda: [[], [], []], quente: [], linha: [], haloTeal: null, haloNuvem: null, haloErro: null };
-    function atualizarCores(c) {
-      var chave = c.escura + c.primaria + c.clara + c.destaque + c.falando + c.ouvindo + c.erro;
-      if (chave === cor.chave) return;
-      cor.chave = chave;
-      var escura = hexRgb(c.escura, PADRAO.escura);
-      var prim = hexRgb(c.primaria, PADRAO.primaria);
-      var clara = hexRgb(c.clara, PADRAO.clara);
-      var nuvem = hexRgb(c.falando || c.destaque, PADRAO.destaque);
-      var linha = hexRgb(c.ouvindo, PADRAO.ouvindo);
-      var erro = hexRgb(c.erro, PADRAO.erro);
-      var preto = [0, 0, 0], branco = [255, 255, 255];
-      var bases = [escura, prim, clara];
-      var alvos = [misturar(erro, preto, 0.45), erro, misturar(erro, branco, 0.25)];
-      for (var k = 0; k < 3; k++) {
-        cor.banda[k].length = 0;
-        for (var s = 0; s <= OFF_PASSOS; s++) cor.banda[k].push(rgbStr(misturar(bases[k], alvos[k], s / OFF_PASSOS)));
-      }
-      cor.quente.length = 0;
-      cor.linha.length = 0;
-      var quenteOff = misturar(erro, branco, 0.4);
-      for (s = 0; s <= OFF_PASSOS; s++) {
-        cor.quente.push(rgbStr(misturar(nuvem, quenteOff, s / OFF_PASSOS)));
-        cor.linha.push(rgbStr(misturar(linha, erro, s / OFF_PASSOS)));
-      }
-      cor.rgbEscura = escura;
-      cor.rgbNuvem = nuvem;
-      cor.rgbErro = erro;
-      cor.haloTeal = cor.haloNuvem = cor.haloErro = null; // gradientes recriados sob demanda
-    }
-
-    // halos: gradiente em coordenadas unitárias (o ctx é escalado por R), criado uma vez
-    function halo(ctx, rgb, a) {
-      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.4);
-      g.addColorStop(0, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a + ")");
-      g.addColorStop(1, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0)");
-      return g;
-    }
-
-    // ---- estado animado (tudo acumulado por dt) ----
-    var rot = 0, spin = 0, ciclo = 0, brilhoT = 0, tAnt = -1;
-    var fechar = 0;      // 0 = segue o ciclo, 1 = cérebro fechado (thinking/speaking)
-    var velGiro = 1;     // multiplicador do giro
-    var velCiclo = 1;    // multiplicador do ciclo galáxia → cérebro
-    var nPulsos = 30;    // impulsos ativos (suavizado)
-    var velPulso = 1;
-    var tamPontos = 1;
-    var reage = 0;       // peso do listening (pontos respondem ao nível)
-    var fala = 0;        // peso do speaking
-    var off = 0;         // peso do offline
-    var nivelS = 0;
-
-    function desenhar(ctx, q) {
-      var t = q.t || 0;
-      var dt = q.dt;
-      if (!(dt >= 0)) dt = tAnt < 0 ? 0 : Math.max(0, Math.min(0.1, t - tAnt));
-      tAnt = t;
-      if (dt > 0.1) dt = 0.1;
-      var c = q.cores || PADRAO;
-      atualizarCores(c);
-      var estado = q.estado || "idle";
-      var nivel = q.nivel > 0 ? Math.min(1, q.nivel) : 0;
-      var previa = !!q.previa;
-
-      // alvos por estado
-      var aFechar = 0, aGiro = 1, aCiclo = 1, aPulsos = 30, aVelP = 1, aTam = 1, aReage = 0, aFala = 0, aOff = 0;
-      if (estado === "listening") {
-        aGiro = 1.45 + nivel * 0.6; aCiclo = 1.1; aTam = 1.05; aReage = 1;
-      } else if (estado === "thinking") {
-        aFechar = 1; aGiro = 1.6; aPulsos = 85; aVelP = 2.8; aTam = 1.05;
-      } else if (estado === "speaking") {
-        aFechar = 1; aGiro = 0.9; aPulsos = 40 + nivel * 45; aVelP = 0.9 + nivel * 2.2; aTam = 1.35 + nivel * 0.35; aFala = 1;
-      } else if (estado === "offline") {
-        aGiro = 0.08; aCiclo = 0.05; aPulsos = 6; aVelP = 0.15; aTam = 0.9; aOff = 1;
-      }
-      fechar = suave(fechar, aFechar, dt, 1.6);
-      velGiro = suave(velGiro, aGiro, dt, 2.5);
-      velCiclo = suave(velCiclo, aCiclo, dt, 2);
-      nPulsos = suave(nPulsos, aPulsos, dt, 3);
-      velPulso = suave(velPulso, aVelP, dt, 4);
-      tamPontos = suave(tamPontos, aTam, dt, 6);
-      reage = suave(reage, aReage, dt, 3);
-      fala = suave(fala, aFala, dt, 3);
-      off = suave(off, aOff, dt, 2);
-      nivelS = suave(nivelS, nivel, dt, 14);
-
-      // giro da referência: rot .005 e spin .012 por quadro a 60 fps
-      rot += dt * 0.3 * velGiro;
-      spin += dt * 0.72 * velGiro;
-      ciclo += (dt / CICLO) * velCiclo;
-      if (ciclo >= 1) ciclo -= Math.floor(ciclo);
-      brilhoT += dt * (off > 0.5 ? 0.3 : 1 + fala * nivelS);
-
-      var cyc = ciclo, mc;
-      if (cyc < 0.22) mc = 0;
-      else if (cyc < 0.42) mc = easeInOut((cyc - 0.22) / 0.2);
-      else if (cyc < 0.8) mc = 1;
-      else mc = 1 - easeInOut((cyc - 0.8) / 0.2);
-      var m = mc + (1 - mc) * fechar;
-
-      var x0 = q.x || 0, y0 = q.y || 0, w = q.w || 680, h = q.h || 560;
-      var base = Math.min(w, h);
-      if (!(base > 4)) return;
-      var cx = x0 + w / 2, cy = y0 + h / 2, R = base * 0.4;
-      // listening: a galáxia "respira" com o microfone
-      R *= 1 + reage * nivelS * 0.05;
-      var kTam = Math.sqrt(R / 176);
-      if (kTam < 0.7) kTam = 0.7;
-      else if (kTam > 1.5) kTam = 1.5;
-
-      var iOff = Math.round(off * OFF_PASSOS);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x0, y0, w, h);
-      ctx.clip();
-
-      // ---- halo (só na área; sem halo na prévia) ----
-      if (!previa) {
-        if (!cor.haloTeal) {
-          cor.haloTeal = halo(ctx, cor.rgbEscura, 0.28);
-          cor.haloNuvem = halo(ctx, cor.rgbNuvem, 0.1);
-          cor.haloErro = halo(ctx, cor.rgbErro, 0.14);
-        }
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(R, R);
-        var wNuvem = m * (1 - off), wTeal = (1 - m) * (1 - off);
-        var hb = 1 + fala * nivelS * 0.8;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1.4, 0, DOIS_PI);
-        if (wTeal > 0.01) { ctx.globalAlpha = Math.min(1, wTeal); ctx.fillStyle = cor.haloTeal; ctx.fill(); }
-        if (wNuvem > 0.01) { ctx.globalAlpha = Math.min(1, wNuvem * hb); ctx.fillStyle = cor.haloNuvem; ctx.fill(); }
-        if (off > 0.01) { ctx.globalAlpha = off; ctx.fillStyle = cor.haloErro; ctx.fill(); }
-        ctx.restore();
-        ctx.globalAlpha = 1;
-      }
-
-      // ---- projeção ----
-      var cr = Math.cos(rot), sr = Math.sin(rot);
-      var ti = 0.45 - m * 0.15, ci = Math.cos(ti), si = Math.sin(ti);
-      var cs = Math.cos(spin), ss = Math.sin(spin);
-      var um = 1 - m;
-      var onda = reage * nivelS;
-      for (i = 0; i < N; i++) {
-        var rx = gx[i] * cs - gz[i] * ss, rz = gx[i] * ss + gz[i] * cs;
-        var px = rx * um + bx[i] * m, py = gy[i] * um + by[i] * m, pz = rz * um + bz[i] * m;
-        if (onda > 0.002) {
-          var f = 1 + onda * (0.04 + 0.07 * Math.sin(ph[i] * 5 + brilhoT * 7));
-          px *= f; py *= f; pz *= f;
-        }
-        var x1 = px * cr - pz * sr, z1 = px * sr + pz * cr;
-        var y1 = py * ci - z1 * si, z2 = py * si + z1 * ci, pp = 2.8 / (2.8 + z2);
-        var o = i * 3;
-        P[o] = cx + x1 * R * pp;
-        P[o + 1] = cy + y1 * R * pp;
-        var d = (1 - z2) / 2;
-        P[o + 2] = d;
-        var fb = 0;
-        while (fb < NB - 1 && d > BORDAS[fb]) fb++;
-        if (off < 0.5 && ph[i] < 0.8 && Math.sin(brilhoT * 3 + ph[i] * 3) > 0.4) fb = NB; // quente
-        faixa[i] = fb;
-      }
-
-      var passo = previa ? 2 : 1;
-
-      // ---- sinapses e impulsos (só quando há cérebro) ----
-      if (m > 0.05) {
-        ctx.lineWidth = Math.max(0.4, 0.6 * kTam);
-        ctx.strokeStyle = cor.linha[iOff];
-        ctx.globalAlpha = Math.min(1, (0.3 + fala * nivelS * 0.25) * m * (1 - off * 0.4));
-        ctx.beginPath();
-        for (var l = 0; l < NL; l += passo) {
-          var a3 = la[l] * 3, b3 = lb[l] * 3;
-          ctx.moveTo(P[a3], P[a3 + 1]);
-          ctx.lineTo(P[b3], P[b3 + 1]);
-        }
-        ctx.stroke();
-
-        var np = Math.round(nPulsos);
-        if (previa) np = Math.ceil(np / 2);
-        var vp = 0.72 * velPulso;
-        var rNuc = 1.8 * kTam * (1 + fala * nivelS * 0.8);
-        var rBri = 5 * kTam * (1 + fala * nivelS * 0.6);
-        // avança todos (mesmo os inativos, para não "acordarem" juntos)
-        for (var k = 0; k < MAX_PULSOS; k++) {
-          pt[k] += dt * vp * pv[k];
-          if (pt[k] > 1) {
-            pt[k] -= Math.floor(pt[k]);
-            pl[k] = Math.floor(rnd() * NL);
-          }
-        }
-        ctx.fillStyle = cor.quente[iOff];
-        // brilho largo (um caminho só)
-        ctx.globalAlpha = Math.min(1, 0.15 * m * (1 + fala * nivelS));
-        ctx.beginPath();
-        for (k = 0; k < np; k++) {
-          var A = la[pl[k]] * 3, Bq = lb[pl[k]] * 3, u2 = pt[k];
-          var qx = P[A] + (P[Bq] - P[A]) * u2, qy = P[A + 1] + (P[Bq + 1] - P[A + 1]) * u2;
-          ctx.moveTo(qx + rBri, qy);
-          ctx.arc(qx, qy, rBri, 0, DOIS_PI);
-        }
-        ctx.fill();
-        // núcleo
-        ctx.globalAlpha = 0.95 * m * (1 - off * 0.3);
-        ctx.beginPath();
-        for (k = 0; k < np; k++) {
-          A = la[pl[k]] * 3; Bq = lb[pl[k]] * 3; u2 = pt[k];
-          qx = P[A] + (P[Bq] - P[A]) * u2; qy = P[A + 1] + (P[Bq + 1] - P[A + 1]) * u2;
-          ctx.moveTo(qx + rNuc, qy);
-          ctx.arc(qx, qy, rNuc, 0, DOIS_PI);
-        }
-        ctx.fill();
-      }
-
-      // ---- pontos, em lotes por faixa de profundidade ----
-      var tam = kTam * tamPontos * (1 + reage * nivelS * 0.5);
-      var brilhoOff = 1 - off * 0.35;
-      for (var fx = 0; fx <= NB; fx++) {
-        var quente = fx === NB;
-        if (quente) {
-          if (off >= 0.5) break;
-          ctx.fillStyle = cor.quente[iOff];
-          ctx.globalAlpha = 0.9;
-        } else {
-          ctx.fillStyle = cor.banda[FAIXA_COR[fx]][iOff];
-          ctx.globalAlpha = (0.25 + FAIXA_D[fx] * 0.75) * brilhoOff;
-        }
-        ctx.beginPath();
-        var tem = false;
-        for (i = 0; i < N; i += passo) {
-          if (faixa[i] !== fx) continue;
-          var o2 = i * 3, dd2 = P[o2 + 2];
-          if (dd2 < 0) dd2 = 0;
-          else if (dd2 > 1) dd2 = 1;
-          var sz = (0.6 + dd2 * 1.7) * tam;
-          ctx.rect(P[o2] - sz / 2, P[o2 + 1] - sz / 2, sz, sz);
-          tem = true;
-        }
-        if (tem) ctx.fill();
-      }
-
-      ctx.globalAlpha = 1;
-      ctx.restore();
-    }
-
-    return { desenhar: desenhar };
-  }
-
-  window.JarvisVisuais.registrar({
-    id: "galaxia",
-    nome: "Galáxia Neural",
-    descricao: "Galáxia de pontos que se fecha num cérebro, nas cores de 2026.",
-    paleta: "nuvem",
-    hud: true,
-    criar: criar,
-  });
-})();
+    let ciclo = 0.02, fechar = 0, giro = 0, rot = 0.5;
+    return {
+      qualidade(q) { g.setDrawRange(0, Math.floor(N * q)); gg.setDrawRange(0, Math.floor(NG * (q < 0.5 ? 0.4 : q))); },
+      quadro(q) {
+        const { p, dt } = q;
+        ciclo = (ciclo + (dt / CICLO) * (1 - 0.6 * p.ouv)) % 1;
+        fechar = f.suave(fechar, p.pen > 0.4 || p.fal > 0.4 ? 1 : 0, q.dtReal, 1.3);
+        const e = f.easeInOut, mc = ciclo < 0.4 ? 0 : ciclo < 0.55 ? e((ciclo - 0.4) / 0.15) : ciclo < 0.85 ? 1 : 1 - e((ciclo - 0.85) / 0.15);
+        const auto = mc * (1 - p.ouv), m = auto + (1 - auto) * fechar;
+        uM.value = m; uFala.value = p.fal; uOuv.value = p.ouv;
+        giro += dt * (0.16 + 0.12 * p.ouv + 0.3 * p.pen); uGiro.value = giro;
+        rot += dt * (0.22 + 0.4 * p.pen);
+        uPT.value += dt * (0.5 + 1.3 * p.pen + p.fal * (0.3 + q.nivel * 1.6));
+        uQtd.value = 0.35 + 0.65 * p.pen + p.fal * (0.2 + 0.45 * q.nivel);
+        eixo.rotation.x = 0.92 * (1 - m) + 0.16 * m; eixo.rotation.z = -0.2 * (1 - m);
+        eixo.rotation.y = rot * m;
+        nucleo.material.uniforms.uF.value = (0.5 + q.nivel * 0.5) * (1 - m) + (0.04 + q.nivel * 0.3) * m;
+        halo.material.uniforms.uF.value = 0.42 + q.nivel * 0.35;
+      },
+    };
+  },
+});

@@ -6,6 +6,68 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
+## [1.1.0] - 2026-12-30
+
+Traz também todas as correções da 1.0.4, logo abaixo.
+
+### Adicionado
+
+- **Tela de início.** Ao abrir, aparece um orbe animado com o nome J.A.R.V.I.S e uma barrinha que
+  mostra o que está carregando. Fica cerca de três segundos e meio na tela e some
+  sozinha.
+- **Visuais em 3D de verdade.** Galáxia Neural, Globo Cognitivo, Mapa Mental e Cérebro foram
+  redesenhados, com mais pontos, luz e profundidade, e acompanham o mouse de leve. A **Esfera
+  Holográfica** foi refeita do zero.
+- **Qualidade automática.** Se o computador não der conta, o visual fica mais leve sozinho. Sem placa de
+  vídeo, ele já começa no modo mais leve, para sobrar processador para a voz. A opção
+  "reduzir movimento" do Windows é respeitada.
+- Se o computador não conseguir usar 3D, entra uma esfera simples no lugar, e o resto do Jarvis
+  funciona igual.
+
+### Alterado
+
+- O visual "Globo" agora se chama **Globo Cognitivo**, e o antigo "Globo Cognitivo" agora se chama
+  **Cérebro**. Quem já usava um deles continua nele.
+- A tela "Escolha o visual" ficou com cartões maiores.
+
+### Removido
+
+- Os visuais **Córtex Neural**, **Reator de Plasma**, **Holograma** e **Aura**. Quem usava um deles
+  passa a abrir na Galáxia Neural, sem perder nenhuma outra configuração. A cor de painel "Aura"
+  continua.
+
+### Segurança
+
+- Os visuais usam o Three.js 0.159.0 (licença MIT, veja [THIRD_PARTY.md](THIRD_PARTY.md)) numa cópia
+  local fixa, que vem com o programa. A janela continua proibida de acessar a internet.
+
+## [1.0.4] - 2026-12-30
+
+### Corrigido
+
+- **O Jarvis não cai mais a cada 5 a 10 minutos.** A conexão de voz do Google tem prazo de
+  validade, e o Google avisa um pouco antes de fechar. Agora o Jarvis escuta esse aviso e troca de
+  conexão sozinho, de preferência quando ninguém está falando, sem aviso de internet na tela nem na
+  voz. Se o Google encerrar normalmente uma conexão que estava boa, ele também volta calado.
+- **Ele não esquece mais a conversa quando a conexão cai.** Ao voltar, retoma de onde parou. Se o
+  Google não aceitar retomar, o Jarvis reenvia um resumo das últimas falas. Isso fica só na memória
+  enquanto ele está aberto, nunca é gravado no disco. Depois de mais de 10 minutos sem conexão, a
+  conversa começa do zero.
+- **"Abre o (nome do jogo)" agora funciona.** Além do Menu Iniciar, ele procura nos atalhos da Área
+  de Trabalho (a sua, a Pública e a do OneDrive) e nos jogos instalados da Steam, mesmo sem atalho.
+  Atalhos de jogos da Steam, da Epic e da Ubisoft abrem pelo programa da loja.
+
+### Alterado
+
+- As respostas de quando ele não abre ou não acha um programa ficaram mais claras: dizem o motivo,
+  onde ele procurou e o que fazer.
+
+### Segurança
+
+- Atalho de internet (`.url`) só abre se for de jogo da Steam, da Epic ou da Ubisoft, numa lista
+  fechada; sites, arquivos e qualquer outro endereço são recusados. Os atalhos da Área de Trabalho
+  passam pelas mesmas checagens dos do Menu Iniciar (nada de terminal, registro ou instalador).
+
 ## [1.0.3] - 2026-12-28
 
 ### Adicionado

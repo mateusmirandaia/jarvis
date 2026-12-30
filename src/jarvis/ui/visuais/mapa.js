@@ -1,483 +1,158 @@
-/* Visual "mapa" — Mapa Mental Vivo (paleta aurora).
- * Núcleo JARVIS no centro, 7 ramos curvos para os nós primários, folhas com rótulos,
- * impulsos de luz correndo pelos ramos e poeira de estrelas no fundo.
- * Geometria em coordenadas de uma caixa 680x580 (centro 340,290), escalada para a área.
- */
-(function () {
-  "use strict";
+/* Mapa Mental: núcleo JARVIS com 7 ramos vivos que acendem conforme o que ele faz. */
+window.JarvisVisuais.registrar({
+  id: "mapa",
+  nome: "Mapa Mental",
+  descricao: "Núcleo com ramos vivos que acendem conforme o que o Jarvis faz.",
+  paleta: "aurora",
+  hud: true,
+  enquadrar: [4.5, 2.95], seguir: 0.16,
+  criar3d(f) {
+    const { T, cores: c } = f, r = f.sorteio(42), FONTE = 'Bahnschrift, "Segoe UI", sans-serif';
+    const RAMOS = [
+      ["Voz", "ouvindo", ["microfone", "anti-eco", "voz natural"], "mic"],
+      ["Cérebro", "pensando", ["Gemini Live", "persona", "contexto"], "mente"],
+      ["Ferramentas", "falando", ["ações", "apps", "data e hora"], "raio"],
+      ["Arquivos", "falando", ["criar pasta", "mover", "Lixeira"], "pasta"],
+      ["Web", "ouvindo", ["abrir site", "pesquisar"], "web"],
+      ["Segurança", "erro", ["PathGuard", "clique Sim/Não", "nunca sobrescreve"], "escudo"],
+      ["Memória", "pensando", ["conversa", "turnos"], "chip"],
+    ];
+    const I = { voz: 0, cerebro: 1, ferramentas: 2, arquivos: 3, web: 4, memoria: 6 };
+    const n = RAMOS.length, uAt = f.u(new Float32Array(n)), uFT = f.u(0), uCor = f.u(RAMOS.map((x) => { const k = f.cor(c[x[1]]); return new T.Vector3(k.r, k.g, k.b); }));
+    const u = { uAt, uFT, uCor };
 
-  var FONTE = 'Bahnschrift, "Segoe UI", sans-serif';
-  var CAIXA_L = 760; // largura de referência (inclui folga para os rótulos das folhas)
-  var CAIXA_A = 600;
-
-  // nome, chave de cor, folhas
-  var RAMOS = [
-    ["Voz", "ouvindo", ["microfone", "anti-eco", "voz Charon"]],
-    ["Cérebro", "pensando", ["Gemini Live", "persona", "contexto"]],
-    ["Ferramentas", "falando", ["14 ações", "apps", "data e hora"]],
-    ["Arquivos", "falando", ["criar pasta", "mover", "Lixeira"]],
-    ["Web", "ouvindo", ["abrir site", "pesquisar"]],
-    ["Segurança", "erro", ["PathGuard", "clique Sim/Não", "nunca sobrescreve"]],
-    ["Memória", "pensando", ["conversa", "turnos"]],
-  ];
-  var I_VOZ = 0, I_CEREBRO = 1, I_FERRAMENTAS = 2, I_ARQUIVOS = 3, I_WEB = 4, I_MEMORIA = 6;
-
-  var CORES_PADRAO = {
-    fundo: "#05070F", linha: "#1A2444", texto: "#E6F1FF", texto2: "#8FA3BF",
-    ouvindo: "#38E1FF", pensando: "#8B7CFF", falando: "#FFB23F", erro: "#FF5C7A",
-  };
-
-  function cor(c, chave) {
-    if (c && c[chave]) return c[chave];
-    if (c) {
-      if (chave === "ouvindo" && c.primaria) return c.primaria;
-      if (chave === "pensando" && c.escura) return c.escura;
-      if (chave === "falando" && c.destaque) return c.destaque;
+    // ---- texturas desenhadas uma vez (textos e ícones)
+    function textura(w, h, desenha) {
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      desenha(cv.getContext("2d"), w, h);
+      const t = new T.CanvasTexture(cv); t.anisotropy = 4; return t;
     }
-    return CORES_PADRAO[chave] || "#FFFFFF";
-  }
-
-  // gerador pseudo-aleatório determinístico (mesmo desenho em toda abertura)
-  function rnd(semente) {
-    var s = semente >>> 0;
-    return function () {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
+    const sprites = [];
+    function sprite(tex, w, h, x, y, z, ordem, cor) {
+      const m = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+      const s = new T.Sprite(m); s.scale.set(w, h, 1); s.position.set(x, y, z); s.renderOrder = ordem;
+      s.userData.cor = f.cor(cor || "#FFFFFF"); sprites.push(s); return s;
+    }
+    function rotulo(texto, alt, cor, peso, x, y, z, alinh) {
+      const px = 56, fonte = `${peso} ${px}px ${FONTE}`, m = document.createElement("canvas").getContext("2d"); m.font = fonte;
+      const w = Math.ceil(m.measureText(texto).width) + 28, h = 84;
+      const t = textura(w, h, (g) => { g.font = fonte; g.textBaseline = "middle"; g.shadowColor = c.fundo; g.shadowBlur = 12; g.fillStyle = "#FFF"; g.fillText(texto, 14, h / 2); g.fillText(texto, 14, h / 2); });
+      const s = sprite(t, (alt * w) / h, alt, x, y, z, 6, cor);
+      s.center.set(alinh === "esq" ? 0 : alinh === "dir" ? 1 : 0.5, 0.5); return s;
+    }
+    const icones = {
+      mic(g) { g.roundRect(-13, -36, 26, 44, 13); g.moveTo(-24, -4); g.arc(0, -4, 24, Math.PI, 0, true); g.moveTo(0, 20); g.lineTo(0, 34); g.moveTo(-14, 34); g.lineTo(14, 34); },
+      mente(g) { g.moveTo(0, -30); g.bezierCurveTo(-14, -42, -34, -28, -29, -12); g.bezierCurveTo(-42, 0, -34, 20, -22, 20); g.bezierCurveTo(-18, 36, 0, 34, 0, 24); g.lineTo(0, -30); g.bezierCurveTo(14, -42, 34, -28, 29, -12); g.bezierCurveTo(42, 0, 34, 20, 22, 20); g.bezierCurveTo(18, 36, 0, 34, 0, 24); g.moveTo(-14, -8); g.quadraticCurveTo(-10, 4, -20, 6); g.moveTo(14, -8); g.quadraticCurveTo(10, 4, 20, 6); },
+      raio(g) { g.moveTo(8, -36); g.lineTo(-20, 6); g.lineTo(0, 6); g.lineTo(-8, 36); g.lineTo(20, -8); g.lineTo(0, -8); g.closePath(); },
+      pasta(g) { g.moveTo(-32, 24); g.lineTo(-32, -22); g.lineTo(-10, -22); g.lineTo(-2, -12); g.lineTo(32, -12); g.lineTo(32, 24); g.closePath(); g.moveTo(-32, -2); g.lineTo(32, -2); },
+      web(g) { g.arc(0, 0, 32, 0, 6.2832); g.moveTo(14, 0); g.ellipse(0, 0, 14, 32, 0, 0, 6.2832); g.moveTo(-32, 0); g.lineTo(32, 0); },
+      escudo(g) { g.moveTo(0, -36); g.lineTo(28, -24); g.quadraticCurveTo(30, 18, 0, 36); g.quadraticCurveTo(-30, 18, -28, -24); g.closePath(); g.moveTo(-12, 0); g.lineTo(-3, 10); g.lineTo(14, -10); },
+      chip(g) { g.roundRect(-22, -22, 44, 44, 7); g.roundRect(-9, -9, 18, 18, 3); for (const p of [-11, 11]) { g.moveTo(p, -22); g.lineTo(p, -35); g.moveTo(p, 22); g.lineTo(p, 35); g.moveTo(-22, p); g.lineTo(-35, p); g.moveTo(22, p); g.lineTo(35, p); } },
     };
-  }
-
-  // curva quadrática como no mockup: controle deslocado perpendicularmente
-  function curva(x1, y1, x2, y2, dobra) {
-    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1;
-    return { x1: x1, y1: y1, cx: mx - dy * dobra, cy: my + dx * dobra, x2: x2, y2: y2 };
-  }
-
-  function ramoDaFerramenta(nome) {
-    var n = String(nome || "").toLowerCase();
-    // nomes reais das ferramentas (ingles: create_folder, move_or_rename, delete_to_trash...)
-    if (/arquivo|pasta|mover|copiar|renomear|lixeira|file|folder|move|copy|rename|trash/.test(n)) {
-      return I_ARQUIVOS;
-    }
-    if (/site|pesquis|navegador|web/.test(n)) return I_WEB;
-    return I_FERRAMENTAS;
-  }
-
-  function criar() {
-    var r = rnd(42);
-    var n = RAMOS.length;
-    var ramos = [];
-    for (var bi = 0; bi < n; bi++) {
-      var a = -Math.PI / 2 + (bi * 2 * Math.PI) / n;
-      var px = Math.cos(a) * 160, py = Math.sin(a) * 150;
-      var folhas = [];
-      var lista = RAMOS[bi][2];
-      for (var li = 0; li < lista.length; li++) {
-        var la = a + (li - (lista.length - 1) / 2) * 0.36;
-        var lx = Math.cos(la) * 255, ly = Math.sin(la) * 232;
-        var ca = Math.cos(la);
-        var alinh = ca > 0.2 ? "left" : ca < -0.2 ? "right" : "center";
-        folhas.push({
-          nome: lista[li],
-          c: curva(px, py, lx, ly, -0.12),
-          x: lx, y: ly,
-          alinh: alinh,
-          tx: lx + (alinh === "left" ? 9 : alinh === "right" ? -9 : 0),
-          ty: ly + (alinh !== "center" ? 4 : Math.sin(la) > 0 ? 16 : -10),
-          sempre: r() < 0.5, // impulso visível mesmo com o ramo apagado
-          fase: r(),
-          vel: 1 / (1.6 + r() * 1.4),
-          piscaFase: r() * 6.28,
-        });
-      }
-      ramos.push({
-        nome: RAMOS[bi][0],
-        chave: RAMOS[bi][1],
-        x: px, y: py,
-        c: curva(Math.cos(a) * 62, Math.sin(a) * 62, px, py, 0.18),
-        folhas: folhas,
-        fase: bi * 0.3 / 2.4,
-        fonte: "600 " + (RAMOS[bi][0].length > 8 ? 10.5 : 11.5) + "px " + FONTE,
+    function no(corHex, icone) {
+      return textura(256, 256, (g) => {
+        g.translate(128, 128);
+        const fundo = g.createRadialGradient(0, -30, 10, 0, 0, 100); fundo.addColorStop(0, "#1B2650"); fundo.addColorStop(1, c.superficie);
+        g.fillStyle = fundo; g.beginPath(); g.arc(0, 0, 96, 0, 6.2832); g.fill();
+        g.strokeStyle = corHex; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 96, 0, 6.2832); g.stroke();
+        g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 80, 0, 6.2832); g.stroke(); g.globalAlpha = 1;
+        g.scale(1.25, 1.25); g.lineWidth = 5.5; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#FFFFFF"; g.beginPath(); icones[icone](g); g.stroke();
       });
     }
 
-    // poeira de estrelas (normalizada na área)
-    var NE = 140;
-    var estrelas = new Float32Array(NE * 5);
-    for (var i = 0; i < NE; i++) {
-      estrelas[i * 5] = r();
-      estrelas[i * 5 + 1] = r();
-      estrelas[i * 5 + 2] = 0.4 + r() * 0.9; // raio
-      estrelas[i * 5 + 3] = r() * 6.28; // fase
-      estrelas[i * 5 + 4] = 6.28 / (2 + r() * 3); // velocidade do piscar
+    // ---- ramos: fitas de luz (tubos finos) numa geometria só
+    const pos = [], att = [], idx = [];
+    function tubo(curva, raio, ramo, tipo, seg) {
+      const g = new T.TubeGeometry(curva, seg, raio, 5, false), base = pos.length / 3, P = g.attributes.position, U = g.attributes.uv, fase = r(), vel = 0.35 + r() * 0.25;
+      for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); att.push(U.getX(i), ramo, fase, tipo + vel); }
+      for (const i of g.index.array) idx.push(base + i);
+      g.dispose();
     }
+    const nos = [], gPts = [], kPts = [], grupo = new T.Group();
+    RAMOS.forEach(([nome, chave, folhas, icone], b) => {
+      const a = Math.PI / 2 - (b * 2 * Math.PI) / n, z = Math.sin(b * 2.4) * 0.35;
+      const P1 = new T.Vector3(Math.cos(a) * 1.75, Math.sin(a) * 1.55, z), P0 = new T.Vector3(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0);
+      const curva = (A, B, dobra) => { const m = A.clone().lerp(B, 0.5); m.x -= (B.y - A.y) * dobra; m.y += (B.x - A.x) * dobra; m.z += 0.12; return new T.QuadraticBezierCurve3(A, m, B); };
+      tubo(curva(P0, P1, 0.2), 0.017, b, 0, 26);
+      folhas.forEach((texto, l) => {
+        const la = a - (l - (folhas.length - 1) / 2) * 0.31, F = new T.Vector3(Math.cos(la) * 2.75, Math.sin(la) * 2.5, z + (r() - 0.5) * 0.5);
+        tubo(curva(P1, F, -0.12), 0.0085, b, 1, 16);
+        gPts.push(F.x, F.y, F.z); kPts.push(b, r(), 0.13);
+        const cx = Math.cos(la), al = cx > 0.2 ? "esq" : cx < -0.2 ? "dir" : "meio";
+        grupo.add(rotulo(texto, 0.21, c.texto2, 500, F.x + (al === "esq" ? 0.09 : al === "dir" ? -0.09 : 0), F.y + (al === "meio" ? Math.sign(Math.sin(la)) * 0.17 : 0), F.z, al));
+      });
+      const s = sprite(no(c[chave], icone), 0.56, 0.56, P1.x, P1.y, P1.z, 4), t = rotulo(nome, 0.25, c.texto, 700, P1.x, P1.y - 0.4, P1.z, "meio");
+      grupo.add(s, t); nos.push(s);
+      gPts.push(P1.x, P1.y, P1.z); kPts.push(b, r(), 1.15);
+    });
+    const gT = new T.BufferGeometry(); f.attr(gT, "position", pos, 3); f.attr(gT, "aK", att, 4); gT.setIndex(idx);
+    const RA = `uniform float uAt[${n}]; uniform vec3 uCor[${n}]; uniform float uFT;`;
+    const ramos = new T.Mesh(gT, f.material(`attribute vec4 aK; ${RA} varying vec3 vC; varying float vA, vU, vAt; varying vec2 vF;
+      void main(){ int i = int(aK.y + .5); vC = uCor[i]; vAt = uAt[i]; vU = aK.x; vF = vec2(aK.z, fract(aK.w)); vA = aK.w >= 1. ? .75 : 1.;
+        vec3 p = position + normal * 0.; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+      `uniform float uT, uNivel, uPx, uOff, uFT; uniform vec3 uErro; varying vec3 vC; varying float vA, vU, vAt; varying vec2 vF;
+      float cometa(float f){ float d = fract(uFT * vF.y + vF.x + f) * 1.5 - vU; return step(0., d) * exp(-d * 7.); }
+      void main(){ float luz = cometa(0.) * (.55 + .45 * vAt) + (cometa(.33) + cometa(.66)) * vAt; vec3 c = mix(vC, uErro, uOff);
+        gl_FragColor = vec4((c * (.26 + .4 * vAt) + (c * .7 + .3) * luz * (1. - .7 * uOff)) * vA, 1.); }`, u));
+    ramos.frustumCulled = false;
 
-    // estado animado
-    var ativo = new Float32Array(n); // 0..1 suavizado por ramo
-    var evTempo = new Float32Array(n); // segundos restantes de destaque por evento
-    var evErro = new Uint8Array(n);
-    var fase = 0; // acumulador de fase dos impulsos
-    var giro = 0; // acumulador das órbitas
-    var tAnt = -1;
+    const gL = new T.BufferGeometry(); f.attr(gL, "position", gPts, 3); f.attr(gL, "aK", kPts, 3);
+    const luzes = f.pontos(gL, `attribute vec3 aK; ${RA} varying vec3 vC; varying float vA;
+      void main(){ int i = int(aK.x + .5); float at = uAt[i]; vC = uCor[i]; float grande = step(1., aK.z);
+        vA = mix(.65 + .35 * sin(uT * 2. + aK.y * 30.), .16 + at * (.5 + uNivel * .3), grande);
+        vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = aK.z * (1. + at * mix(.5, .25, grande)) * uPx / -mv.z; gl_Position = projectionMatrix * mv; }`, u);
 
-    var TRACO_ORB1 = [2, 7];
-    var TRACO_ORB2 = [40, 10, 4, 10];
-    var TRACO_NUCLEO = [1, 4];
-    var SEM_TRACO = [];
-    var grads = {}; // gradientes em coordenadas locais (reutilizados entre quadros)
+    // ---- núcleo: esfera de pontos, coroa que dança com a voz e o nome
+    const uEst = f.u(f.cor(c.pensando)), un = { uEst, uTx: f.u(f.cor(c.texto)) };
+    const NN = 1500, np = new Float32Array(NN * 3), nk = new Float32Array(NN);
+    for (let i = 0; i < NN; i++) { const y = 1 - (i / (NN - 1)) * 2, s = Math.sqrt(1 - y * y), a = i * 2.39996; np.set([Math.cos(a) * s, y, Math.sin(a) * s], i * 3); nk[i] = r(); }
+    const gN = new T.BufferGeometry(); f.attr(gN, "position", np, 3); f.attr(gN, "aF", nk, 1);
+    const nucleo = f.pontos(gN, `attribute float aF; uniform vec3 uEst, uTx; varying vec3 vC; varying float vA;
+      void main(){ float h = sin(position.x * 5. + uT * 2.) * sin(position.y * 6. - uT * 1.7) * sin(position.z * 5. + uT); float fr = smoothstep(-.9, .9, (modelViewMatrix * vec4(position, 0.)).z);
+        vC = mix(uEst, uTx, aF * .4); vA = (.1 + .6 * fr) * (.6 + .4 * aF); vec4 mv = modelViewMatrix * vec4(position * (.52 + h * (.012 + .09 * uNivel)), 1.);
+        gl_PointSize = max(1.6, .02 * uPx / -mv.z); gl_Position = projectionMatrix * mv; }`, un);
+    const NB = 150, bp = [], bk = [];
+    for (let i = 0; i < NB; i++) for (let e = 0; e < 2; e++) { bp.push(Math.cos((i / NB) * 6.2832), Math.sin((i / NB) * 6.2832), 0); bk.push(i / NB, e); }
+    const gB = new T.BufferGeometry(); f.attr(gB, "position", bp, 3); f.attr(gB, "aK", bk, 2);
+    const coroa = f.linhas(gB, `attribute vec2 aK; uniform vec3 uEst, uTx; varying vec3 vC; varying float vA;
+      void main(){ float a = abs(aK.x - .5) * 2.; float o = .5 + .5 * sin(a * 24. + uT * 7.) * sin(a * 10. - uT * 4.); vC = mix(uEst, uTx, aK.y * .5); vA = .55;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position * (.61 + aK.y * (.018 + uNivel * .2 * o)), 1.); }`, un);
+    // órbitas finas
+    const op = []; for (const R of [1.12, 2.08]) for (let i = 0; i < 160; i++) { if (R < 1.5 && i % 2) continue; for (let e = 0; e < 2; e++) { const a = ((i + e) / 160) * 6.2832; op.push(Math.cos(a) * R, Math.sin(a) * R * 0.92, -0.3); } }
+    const gO = new T.BufferGeometry(); f.attr(gO, "position", op, 3);
+    const orbitas = f.linhas(gO, "uniform vec3 uEst; varying vec3 vC; varying float vA; void main(){ vC = uEst; vA = .13; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", un);
+    const escuro = sprite(textura(128, 128, (g) => { const d = g.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, "rgba(5,7,15,.92)"); d.addColorStop(0.55, "rgba(5,7,15,.7)"); d.addColorStop(1, "rgba(5,7,15,0)"); g.fillStyle = d; g.fillRect(0, 0, 128, 128); }), 1.15, 0.5, 0, 0, 0.5, 5);
+    const nome = rotulo("J A R V I S", 0.27, c.texto, 800, 0, 0, 0.5, "meio");
+    const halo = f.halo(1.7, c.pensando, 0.6);
+    f.raiz.add(orbitas, halo, ramos, luzes, nucleo, coroa, grupo, escuro, nome); f.cena.add(f.estrelas(420, c.texto2, 9));
+    f.cena.children[f.cena.children.length - 1].scale.set(2.4, 2.4, 1);
 
-    function gradNucleo(ctx, c1, c2) {
-      var k = "n" + c1 + c2;
-      var g = grads[k];
-      if (!g) {
-        g = ctx.createRadialGradient(0, 0, 0, 0, 0, 110);
-        g.addColorStop(0, hexA(c1, 0.55));
-        g.addColorStop(0.6, hexA(c2, 0.12));
-        g.addColorStop(1, hexA(c2, 0));
-        grads[k] = g;
-      }
-      return g;
-    }
-
-    function gradBorda(ctx, a, b, c) {
-      var k = "b" + a + b + c;
-      var g = grads[k];
-      if (!g) {
-        g = ctx.createLinearGradient(-58, 0, 58, 0);
-        g.addColorStop(0, a);
-        g.addColorStop(0.5, b);
-        g.addColorStop(1, c);
-        grads[k] = g;
-      }
-      return g;
-    }
-
-    function ponto(c, u, saida) {
-      var v = 1 - u;
-      saida[0] = v * v * c.x1 + 2 * v * u * c.cx + u * u * c.x2;
-      saida[1] = v * v * c.y1 + 2 * v * u * c.cy + u * u * c.y2;
-    }
-    var P = [0, 0];
-
-    function tracarCurva(ctx, c) {
-      ctx.beginPath();
-      ctx.moveTo(c.x1, c.y1);
-      ctx.quadraticCurveTo(c.cx, c.cy, c.x2, c.y2);
-      ctx.stroke();
-    }
-
-    // impulso: trecho curto da curva terminando em u, com brilho
-    function impulso(ctx, c, u, larg, alfa, corI, esc, cauda) {
-      if (alfa <= 0.01) return;
-      var u0 = u - (cauda || 0.09);
-      if (u0 < 0) u0 = 0;
-      var env = Math.sin(Math.PI * u);
-      ctx.strokeStyle = corI;
-      for (var passe = 0; passe < 2; passe++) {
-        ctx.globalAlpha = alfa * env * (passe === 0 ? 0.22 : 0.95);
-        ctx.lineWidth = passe === 0 ? larg + 6 : Math.max(larg + 1.4, 1.2 / esc);
-        ctx.beginPath();
-        for (var s = 0; s <= 5; s++) {
-          ponto(c, u0 + ((u - u0) * s) / 5, P);
-          if (s === 0) ctx.moveTo(P[0], P[1]);
-          else ctx.lineTo(P[0], P[1]);
+    const ev = new Float32Array(n), at = uAt.value, corErro = f.cor(c.erro), alvoCor = f.cor(c.pensando), cs = { ouv: f.cor(c.ouvindo), pen: f.cor(c.pensando), fal: f.cor(c.falando) };
+    return {
+      evento(e) {
+        const s = String((e && e.nome) || "").toLowerCase();
+        ev[/arquivo|pasta|mover|copiar|renomear|lixeira|file|folder|move|copy|rename|trash/.test(s) ? I.arquivos : /site|pesquis|navegador|web/.test(s) ? I.web : I.ferramentas] = 3;
+      },
+      quadro(q) {
+        const { p, dt } = q;
+        for (let i = 0; i < n; i++) {
+          let alvo = 0.14 * (0.5 + 0.5 * Math.sin(q.t * 0.6 - i * 0.9));
+          if (i === I.voz) alvo = Math.max(alvo, (p.ouv + p.fal) * (0.75 + q.nivel * 0.3));
+          if (i === I.cerebro) alvo = Math.max(alvo, p.pen);
+          if (i === I.memoria) alvo = Math.max(alvo, p.fal * 0.8, p.pen * 0.6);
+          if (ev[i] > 0) { ev[i] -= q.dtReal; alvo = 1; }
+          at[i] = f.suave(at[i], alvo * (1 - p.off), q.dtReal, 5);
+          nos[i].scale.setScalar(0.56 * (1 + 0.16 * at[i] + (i === I.voz ? q.nivel * 0.12 : 0)));
         }
-        ctx.stroke();
-      }
-    }
-
-    function desenhar(ctx, q) {
-      var t = q.t || 0;
-      var dt = q.dt;
-      if (!(dt >= 0)) dt = tAnt < 0 ? 0 : Math.max(0, Math.min(0.1, t - tAnt));
-      tAnt = t;
-      var c = q.cores || CORES_PADRAO;
-      var estado = q.estado || "idle";
-      var nivel = q.nivel || 0;
-      var agit = q.agitacao == null ? 0.15 : q.agitacao;
-      var mist = q.mistura || 0;
-      var offline = estado === "offline";
-      var previa = !!q.previa;
-      var corErro = cor(c, "erro");
-      var corFundo = c.fundo || CORES_PADRAO.fundo;
-
-      // velocidades integradas (sem saltos ao trocar de estado)
-      var vel = 0.12 + agit * 1.5 + (estado === "speaking" ? nivel * 0.7 : 0);
-      fase += dt * vel;
-      giro += dt * (0.25 + agit * 1.6);
-
-      // alvos de ativação por estado
-      for (var i = 0; i < n; i++) {
-        var alvo = 0;
-        if (estado === "listening" && i === I_VOZ) alvo = 0.75 + nivel * 0.25;
-        else if (estado === "thinking" && i === I_CEREBRO) alvo = 1;
-        else if (estado === "speaking" && (i === I_VOZ || i === I_MEMORIA)) alvo = 0.8 + nivel * 0.2;
-        else if (estado === "idle") alvo = 0.12 * (0.5 + 0.5 * Math.sin(t * 0.5 - i * 0.9));
-        if (evTempo[i] > 0) {
-          evTempo[i] -= dt;
-          alvo = 1;
-          if (evTempo[i] <= 0) evErro[i] = 0;
-        }
-        if (offline) alvo = 0;
-        ativo[i] += (alvo - ativo[i]) * Math.min(1, dt * 5);
-      }
-
-      var x = q.x || 0, y = q.y || 0, w = q.w || 680, h = q.h || 580;
-
-      // ---- poeira de estrelas (na área inteira) ----
-      ctx.save();
-      ctx.fillStyle = offline ? corErro : cor(c, "texto2");
-      var ne = previa ? 60 : 140;
-      for (var k = 0; k < ne; k++) {
-        var o = k * 5;
-        var rr = estrelas[o + 2];
-        ctx.globalAlpha = (offline ? 0.25 : 0.55) * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * estrelas[o + 4] + estrelas[o + 3])));
-        ctx.fillRect(x + estrelas[o] * w - rr / 2, y + estrelas[o + 1] * h - rr / 2, rr, rr);
-      }
-      ctx.restore();
-
-      var esc = Math.min(w / CAIXA_L, h / CAIXA_A);
-      if (!(esc > 0)) return;
-      var cx = x + w / 2, cy = y + h / 2;
-      var mostraFolhas = 10.5 * esc >= 6.5 && !(previa && esc < 0.75);
-      var mostraNomes = 11 * esc >= 5.5;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(esc, esc);
-      ctx.lineCap = "round";
-      var linhaMin = 0.6 / esc;
-
-      // ---- órbitas ----
-      var corO1 = offline ? corErro : cor(c, "pensando");
-      var corO2 = offline ? corErro : cor(c, "ouvindo");
-      ctx.lineWidth = Math.max(1, linhaMin);
-      ctx.setLineDash(TRACO_ORB1);
-      ctx.lineDashOffset = -giro * 4;
-      ctx.strokeStyle = corO1;
-      ctx.globalAlpha = 0.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 120, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash(TRACO_ORB2);
-      ctx.lineDashOffset = giro * 9;
-      ctx.strokeStyle = corO2;
-      ctx.globalAlpha = 0.3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 205, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash(SEM_TRACO);
-      ctx.strokeStyle = c.linha || CORES_PADRAO.linha;
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.arc(0, 0, 262, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // ---- ramos, folhas e impulsos ----
-      for (var b = 0; b < n; b++) {
-        var R = ramos[b];
-        var at = ativo[b];
-        var corR = cor(c, R.chave);
-        if (offline) corR = corErro;
-        else if (evTempo[b] > 0 && evErro[b] && Math.floor(t * 6) % 2 === 0) corR = corErro;
-        var larg = 1.3 + 0.9 * at;
-        if (estado === "speaking" && at > 0.3) larg += nivel * 1.2;
-
-        // ligações das folhas
-        ctx.strokeStyle = corR;
-        ctx.lineWidth = Math.max(1, linhaMin);
-        ctx.globalAlpha = (offline ? 0.18 : 0.3) + 0.4 * at;
-        for (var f = 0; f < R.folhas.length; f++) tracarCurva(ctx, R.folhas[f].c);
-
-        // brilho largo do ramo aceso
-        if (at > 0.05) {
-          ctx.globalAlpha = 0.13 * at;
-          ctx.lineWidth = larg + 7;
-          tracarCurva(ctx, R.c);
-          ctx.globalAlpha = 0.08 * at;
-          ctx.lineWidth = 5;
-          for (f = 0; f < R.folhas.length; f++) tracarCurva(ctx, R.folhas[f].c);
-        }
-
-        // ramo principal
-        ctx.lineWidth = Math.max(larg, linhaMin);
-        ctx.globalAlpha = (offline ? 0.3 : 0.45) + 0.45 * at;
-        tracarCurva(ctx, R.c);
-
-        {
-          var alfaImp = offline ? 0.25 : 1;
-          // impulsos no ramo: 1 sempre, +2 quando ativo
-          impulso(ctx, R.c, (fase + R.fase) % 1, larg, alfaImp * (0.55 + 0.45 * at), corR, esc, 0.09 + 0.08 * at);
-          if (at > 0.02 && !previa) {
-            impulso(ctx, R.c, (fase + R.fase + 0.33) % 1, larg, alfaImp * at, corR, esc, 0.09 + 0.08 * at);
-            impulso(ctx, R.c, (fase + R.fase + 0.66) % 1, larg, alfaImp * at, corR, esc, 0.09 + 0.08 * at);
-          } else if (at > 0.02) {
-            impulso(ctx, R.c, (fase + R.fase + 0.5) % 1, larg, alfaImp * at, corR, esc, 0.09 + 0.08 * at);
-          }
-          // impulsos nas folhas
-          for (f = 0; f < R.folhas.length; f++) {
-            var F = R.folhas[f];
-            var af = (F.sempre ? 0.5 + 0.5 * at : at) * alfaImp;
-            if (af > 0.02) impulso(ctx, F.c, (fase * F.vel * 2.4 + F.fase) % 1, 1, af, corR, esc);
-          }
-        }
-
-        // nós das folhas
-        ctx.fillStyle = corFundo;
-        ctx.lineWidth = Math.max(1.5, linhaMin);
-        for (f = 0; f < R.folhas.length; f++) {
-          F = R.folhas[f];
-          ctx.globalAlpha = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.6 + F.piscaFase))) * (offline ? 0.5 : 0.7 + 0.3 * at);
-          ctx.beginPath();
-          ctx.arc(F.x, F.y, 4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-
-        // nó primário
-        var raio = 20 + 4 * at;
-        if (b === I_VOZ && estado === "listening") raio += nivel * 6;
-        if (at > 0.05) {
-          // halo suave do nó ativo
-          ctx.globalAlpha = 0.16 * at;
-          ctx.fillStyle = corR;
-          ctx.beginPath();
-          ctx.arc(R.x, R.y, raio + 9, 0, Math.PI * 2);
-          ctx.fill();
-          // anel que pisca
-          ctx.globalAlpha = at * (0.3 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.6 + b)));
-          ctx.lineWidth = Math.max(1, linhaMin);
-          ctx.beginPath();
-          ctx.arc(R.x, R.y, raio + 7 + (b === I_VOZ ? nivel * 4 : 0), 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = corFundo;
-        ctx.strokeStyle = corR;
-        ctx.lineWidth = Math.max(1.2 + 0.8 * at, linhaMin);
-        ctx.beginPath();
-        ctx.arc(R.x, R.y, raio, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = offline ? 0.6 : 0.75 + 0.25 * at;
-        ctx.stroke();
-      }
-
-      // ---- núcleo ----
-      var corEstado = offline
-        ? corErro
-        : estado === "listening"
-          ? cor(c, "ouvindo")
-          : estado === "speaking"
-            ? cor(c, "falando")
-            : cor(c, "pensando");
-      var resp = 1 + 0.06 * Math.sin(t * ((Math.PI * 2) / 3) * (offline ? 0.3 : 1));
-      if (estado === "speaking" || estado === "listening") resp += nivel * 0.08;
-      ctx.globalAlpha = offline ? 0.5 : 0.8 + 0.2 * mist;
-      ctx.fillStyle = gradNucleo(ctx, corEstado, offline ? corErro : cor(c, "ouvindo"));
-      ctx.beginPath();
-      ctx.arc(0, 0, 110 * (0.95 + 0.05 * resp), 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.scale(resp, resp);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = corFundo;
-      ctx.beginPath();
-      ctx.arc(0, 0, 58, 0, Math.PI * 2);
-      ctx.fill();
-      // borda em degradê ciano -> violeta -> âmbar (com brilho moderado)
-      ctx.strokeStyle = offline
-        ? corErro
-        : gradBorda(ctx, cor(c, "ouvindo"), cor(c, "pensando"), cor(c, "falando"));
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.arc(0, 0, 58, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.setLineDash(TRACO_NUCLEO);
-      ctx.lineDashOffset = giro * 3;
-      ctx.strokeStyle = corO1;
-      ctx.lineWidth = Math.max(1, linhaMin);
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 46, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash(SEM_TRACO);
-      ctx.restore();
-
-      // satélites girando em volta do núcleo
-      var ag = giro * 0.55;
-      var sx = Math.cos(ag) * 70, sy = Math.sin(ag) * 70;
-      ctx.fillStyle = offline ? corErro : cor(c, "falando");
-      ctx.globalAlpha = 0.3;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = offline ? corErro : cor(c, "ouvindo");
-      ctx.beginPath();
-      ctx.arc(-sx, -sy, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // ---- rótulos ----
-      ctx.textBaseline = "alphabetic";
-      if (mostraFolhas) {
-        ctx.font = "10.5px " + FONTE;
-        ctx.fillStyle = cor(c, "texto2");
-        for (b = 0; b < n; b++) {
-          ctx.globalAlpha = offline ? 0.5 : 0.75 + 0.25 * ativo[b];
-          var fl = ramos[b].folhas;
-          for (f = 0; f < fl.length; f++) {
-            ctx.textAlign = fl[f].alinh;
-            ctx.fillText(fl[f].nome, fl[f].tx, fl[f].ty);
-          }
-        }
-      }
-      if (mostraNomes) {
-        ctx.textAlign = "center";
-        ctx.fillStyle = cor(c, "texto");
-        for (b = 0; b < n; b++) {
-          ctx.globalAlpha = offline ? 0.6 : 0.85 + 0.15 * ativo[b];
-          ctx.font = ramos[b].fonte;
-          ctx.fillText(ramos[b].nome, ramos[b].x, ramos[b].y + 4);
-        }
-        ctx.globalAlpha = 1;
-        ctx.font = "800 17px " + FONTE;
-        ctx.fillText("J A R V I S", 0, 6);
-      }
-      ctx.restore();
-    }
-
-    function evento(e) {
-      if (!e || e.tipo !== "tool") return;
-      var i = ramoDaFerramenta(e.nome);
-      evTempo[i] = 3;
-      evErro[i] = e.ok === false ? 1 : 0;
-    }
-
-    return { desenhar: desenhar, evento: evento };
-  }
-
-  // "#rrggbb" + alfa -> "rgba(...)" (usado só ao criar gradientes, que ficam em cache)
-  function hexA(hex, a) {
-    var h = String(hex).replace("#", "");
-    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    var v = parseInt(h, 16);
-    if (!(v >= 0)) v = 0xffffff;
-    return "rgba(" + ((v >> 16) & 255) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")";
-  }
-
-  window.JarvisVisuais.registrar({
-    id: "mapa",
-    nome: "Mapa Mental",
-    descricao: "Núcleo com ramos vivos que acendem conforme o que o Jarvis faz.",
-    paleta: "aurora",
-    hud: true,
-    criar: criar,
-  });
-})();
+        uFT.value += dt * (0.7 + 0.5 * p.ouv + 1.6 * p.pen + p.fal * (0.5 + q.nivel));
+        alvoCor.copy(p.ouv > 0.5 ? cs.ouv : p.fal > 0.5 ? cs.fal : cs.pen);
+        uEst.value.lerp(alvoCor, Math.min(1, q.dtReal * 4)); halo.material.uniforms.uCor.value.copy(uEst.value);
+        halo.material.uniforms.uF.value = 0.42 + q.nivel * 0.45;
+        nucleo.rotation.y += dt * (0.4 + p.pen); coroa.rotation.z += dt * 0.15; orbitas.rotation.z += dt * 0.04;
+        grupo.position.z = ramos.position.z = luzes.position.z = Math.sin(q.t * 0.5) * 0.04;
+        f.raiz.rotation.y += Math.sin(q.t * 0.35) * 0.09; f.raiz.rotation.x += Math.cos(q.t * 0.28) * 0.05;
+        for (const s of sprites) s.material.color.copy(s.userData.cor).lerp(corErro, p.off * 0.6);
+      },
+    };
+  },
+});

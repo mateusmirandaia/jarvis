@@ -308,7 +308,13 @@ também é recusado (a extensão do alvo real é conferida).
 - Abre os apps conhecidos pelo nome (calculadora, bloco de notas, paint, explorador de
   arquivos, navegador, chrome, edge, word, excel, powerpoint, vs code, spotify, whatsapp) e,
   se não for um deles (ou ele não abrir), procura um **atalho `.lnk` do Menu Iniciar** (do
-  usuário e de todos os usuários) pelo nome exibido e abre o atalho.
+  usuário e de todos os usuários) ou da **Área de Trabalho** (a do usuário, a Pública e a do
+  OneDrive) pelo nome exibido e abre o atalho.
+- **Jogos:** também procura atalhos de internet `.url` nesses lugares e os jogos instalados na
+  Steam (`libraryfolders.vdf` e `appmanifest_*.acf`, só leitura). Só abre endereços desta lista
+  fechada, conferidos por inteiro: `steam://rungameid/<número>`, `steam://run/<número>`,
+  `com.epicgames.launcher://apps/<id>?action=launch` e `uplay://launch/<número>`. `http`, `file`,
+  `ms-*` e qualquer outro protocolo são recusados.
 - **Nunca** executa um nome do PATH, da pasta atual ou um caminho (`C:\...\x.exe`).
 - **Nunca** abre, mesmo que exista atalho: `cmd`, `powershell`, `pwsh`, Windows Terminal,
   `regedit`, `mshta`, `wscript`, `cscript`, `rundll32`, `certutil`, `bitsadmin`, `msiexec`,
@@ -393,6 +399,8 @@ uso (carregadas das configurações ou coladas na janela), qualquer que seja o f
 
 - Um atalho do Menu Iniciar que só tem a lista de itens do Shell (sem caminho legível) é
   julgado pelo nome. O Jarvis não consegue criar nem mover atalhos para o Menu Iniciar.
+- Os atalhos da Área de Trabalho seguem as mesmas regras, mas essa pasta não é protegida: com a
+  permissão de mover arquivos ligada, o Jarvis pode mover para lá um atalho que já exista.
 - Apps conhecidos (`chrome`, `winword`…) são abertos pelo nome via `ShellExecute`, que
   procura também na pasta atual do Jarvis — que é a pasta do programa, protegida.
 

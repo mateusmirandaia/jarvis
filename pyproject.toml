@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-sem-hype"
-version = "1.0.3"
+version = "1.1.0"
 description = "Jarvis: assistente de voz em português com Gemini Live e uma lista fechada de ações seguras no Windows."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 authors = [{ name = "Mateus Miranda" }]
 keywords = ["jarvis", "gemini", "assistente de voz", "ia"]
 classifiers = [
@@ -52,7 +52,8 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 jarvis = [
-    "ui/orb.html", "ui/jarvis.ico", "ui/visuais/*.js", "ui/amostras/*.wav", "ui/amostras/LEIA.md",
+    "ui/orb.html", "ui/jarvis.ico", "ui/visuais/*.js",
+    "ui/lib/*.js", "ui/lib/*.txt", "ui/amostras/*.wav", "ui/amostras/LEIA.md",
     "avisos/*.wav",
     "avisos/LEIA.md",
 ]

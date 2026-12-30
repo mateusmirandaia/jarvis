@@ -1,8 +1,14 @@
 """Ferramentas de aplicativos: listar, abrir e fechar apps do Windows.
 
-Abrir: so os apps conhecidos (``APPS``) ou atalhos ``.lnk`` do Menu Iniciar, pelo nome que
-aparece no menu. Nunca um executavel do PATH, da pasta atual ou por caminho, e nunca
-ferramentas de sistema perigosas (``BLOCKED_PROGRAMS``), mesmo que tenham atalho.
+Abrir: so os apps conhecidos (``APPS``) ou, pelo nome que aparece para o senhor:
+- atalhos ``.lnk`` do Menu Iniciar e da Area de Trabalho (do usuario, Publica e do OneDrive),
+  conferidos por ``shortcut_is_safe``;
+- atalhos de internet ``.url`` de launcher de jogo (Steam, Epic, Ubisoft) com protocolo da
+  lista fechada de ``atalhos_jogos.URLS_DE_JOGO`` (http, file e outros: recusados);
+- jogos instalados na Steam (``libraryfolders.vdf`` + ``appmanifest_*.acf``), abertos pelo
+  ``steam://rungameid/<appid>``.
+Nunca um executavel do PATH, da pasta atual ou por caminho, e nunca ferramentas de sistema
+perigosas (``BLOCKED_PROGRAMS``), mesmo que tenham atalho.
 
 Fechar: nome com pelo menos 3 letras, casado por palavra inteira; fechar a forca so um
 programa por vez; processos do sistema e do proprio Jarvis nunca.
@@ -19,6 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
 from jarvis.os_integration import windows
+from jarvis.tools import atalhos_jogos
+from jarvis.tools.atalhos_jogos import AtalhoUrl, JogoSteam
 from jarvis.tools.security import PROTECTED_PROCESSES, normalize
 
 logger = logging.getLogger(__name__)
@@ -128,9 +136,20 @@ START_MENU_MAX_DEPTH = 4
 START_MENU_MAX_FILES = 3000
 
 ONLY_WINDOWS = "Esta acao so funciona no Windows."
-MSG_BLOQUEADO = "Senhor, esse programa eu nao abro por seguranca."
-MSG_CAMINHO = "Senhor, abro apps pelo nome do Menu Iniciar, nao por caminho."
-MSG_NOME_CURTO = "Senhor, diga o nome do aplicativo, com pelo menos 3 letras."
+# As frases abaixo sao faladas: diretas, sem soar travadas.
+MSG_BLOQUEADO = (
+    "Senhor, esse eu não abro por segurança: é ferramenta de sistema (terminal, registro ou "
+    "instalador). Se precisar mesmo, o senhor abre pelo menu."
+)
+MSG_CAMINHO = (
+    "Senhor, me diga só o nome do programa ou do jogo, como aparece no Menu Iniciar ou na "
+    "Área de Trabalho. Por caminho eu não abro."
+)
+MSG_NOME_CURTO = "Senhor, diga o nome do programa ou do jogo, com pelo menos 3 letras."
+MSG_NAO_ACHEI = (
+    "Senhor, não encontrei '{nome}' no Menu Iniciar, na Área de Trabalho nem nos jogos da "
+    "Steam. Se ele tiver outro nome no menu, me diga qual."
+)
 MSG_FORCA_VARIOS = (
     "Senhor, isso fecharia a forca mais de um programa ({nomes}). Diga qual deles, por favor."
 )
@@ -184,15 +203,20 @@ class Shortcut:
     folder: str
 
 
-def list_shortcuts(folders: list[Path] | None = None) -> list[Shortcut]:
-    """Atalhos .lnk do Menu Iniciar (sem seguir links de pasta, ate 4 niveis)."""
+def list_shortcuts(
+    folders: list[Path] | None = None, max_depth: int = START_MENU_MAX_DEPTH
+) -> list[Shortcut]:
+    """Atalhos .lnk do Menu Iniciar (ou outra pasta), sem seguir links de pasta."""
     atalhos: list[Shortcut] = []
     for raiz in folders if folders is not None else start_menu_folders():
-        if not raiz.is_dir():
+        try:
+            if not raiz.is_dir():
+                continue
+        except OSError:
             continue
         for dirpath, dirnames, filenames in os.walk(raiz, followlinks=False):
             atual = Path(dirpath)
-            if len(atual.relative_to(raiz).parts) >= START_MENU_MAX_DEPTH:
+            if len(atual.relative_to(raiz).parts) >= max_depth:
                 dirnames[:] = []
             for nome in filenames:
                 if nome.lower().endswith(".lnk"):
@@ -330,13 +354,22 @@ class AppTools:
 
     TOOL_NAMES: tuple[str, ...] = ("list_open_apps", "open_app", "close_app")
 
-    def __init__(self, start_menu: list[Path] | None = None) -> None:
+    def __init__(
+        self,
+        start_menu: list[Path] | None = None,
+        desktop: list[Path] | None = None,
+        steam: list[Path] | None = None,
+    ) -> None:
         """Cria as ferramentas de apps.
 
         Args:
             start_menu: pastas do Menu Iniciar (testes); None usa as do Windows.
+            desktop: pastas da Area de Trabalho (testes); None usa as do Windows.
+            steam: pastas de instalacao da Steam (testes); None procura no Windows.
         """
         self._start_menu = start_menu
+        self._desktop = desktop
+        self._steam = steam
 
     @property
     def app_names(self) -> list[str]:
@@ -354,8 +387,9 @@ class AppTools:
         return " | ".join(f"{w.process}: {w.title[:60]}" for w in apps[:25])
 
     def open_app(self, nome: str) -> str:
-        """Abre um aplicativo pelo nome (ex.: calculadora, chrome, word, excel, spotify) ou
-        pelo nome que aparece no Menu Iniciar do Windows.
+        """Abre um aplicativo ou JOGO pelo nome (ex.: calculadora, chrome, word, excel,
+        spotify) ou pelo nome que aparece no Menu Iniciar, na Area de Trabalho ou na
+        biblioteca da Steam (jogos da Steam, Epic e Ubisoft abrem pelo launcher).
 
         Args:
             nome: nome do app.
@@ -385,22 +419,63 @@ class AppTools:
                 logger.info("app conhecido %s nao abriu pelo nome; tentando o Menu Iniciar", key)
         return self._abrir_atalho(texto, key)
 
+    def _candidatos(self) -> list[Shortcut | AtalhoUrl | JogoSteam]:
+        """Tudo o que pode ser aberto pelo nome, na ordem de preferencia (em empate exato
+        vale o primeiro): Menu Iniciar, Area de Trabalho e jogos da Steam."""
+        menu = self._start_menu if self._start_menu is not None else start_menu_folders()
+        desktop = (
+            self._desktop if self._desktop is not None else atalhos_jogos.pastas_area_de_trabalho()
+        )
+        candidatos: list[Shortcut | AtalhoUrl | JogoSteam] = []
+        candidatos += list_shortcuts(menu)
+        candidatos += list_shortcuts(desktop, max_depth=atalhos_jogos.DESKTOP_MAX_DEPTH)
+        try:
+            candidatos += atalhos_jogos.atalhos_url(menu, max_depth=START_MENU_MAX_DEPTH)
+            candidatos += atalhos_jogos.atalhos_url(desktop)
+            steam = self._steam if self._steam is not None else atalhos_jogos.pastas_steam()
+            candidatos += atalhos_jogos.jogos_steam(atalhos_jogos.bibliotecas_steam(steam))
+        except Exception:  # noqa: BLE001 - procurar jogos nunca impede abrir pelo menu
+            logger.warning("falha ao procurar jogos e atalhos de internet", exc_info=True)
+        return candidatos
+
     def _abrir_atalho(self, texto: str, key: str) -> str:
-        achado = find_shortcut(key, list_shortcuts(self._start_menu))
+        achado = find_shortcut(key, self._candidatos())
         if achado is None:
-            return f"Senhor, nao encontrei o app '{texto}' no Menu Iniciar."
+            return MSG_NAO_ACHEI.format(nome=texto)
         if isinstance(achado, list):
-            nomes = ", ".join(a.name for a in achado)
+            nomes = ", ".join(dict.fromkeys(a.name for a in achado))
             return f"Senhor, achei mais de um: {nomes}. Qual deles?"
+        if is_blocked_name(achado.name):
+            logger.warning("atalho com nome bloqueado recusado: %s", achado.name)
+            return MSG_BLOQUEADO
+        if isinstance(achado, AtalhoUrl | JogoSteam):
+            return self._abrir_jogo(achado)
         if not shortcut_is_safe(achado):
             logger.warning("atalho perigoso recusado: %s", achado.path)
             return MSG_BLOQUEADO
         try:
             windows.open_with_shell(achado.path)
         except OSError:
-            return f"Senhor, o Windows nao conseguiu abrir '{achado.name}'."
+            return f"Senhor, o Windows não conseguiu abrir '{achado.name}'."
         logger.info("atalho aberto: %s", achado.path)
         return f"{achado.name} aberto."
+
+    @staticmethod
+    def _abrir_jogo(jogo: AtalhoUrl | JogoSteam) -> str:
+        """Abre pelo protocolo do launcher, conferido de novo na hora (nunca um .exe)."""
+        url = jogo.url
+        if not atalhos_jogos.url_de_jogo_valida(url):
+            logger.warning("atalho de internet fora da lista recusado: %s", jogo.name)
+            return MSG_BLOQUEADO
+        try:
+            windows.open_with_shell(url)
+        except OSError:
+            return (
+                f"Senhor, o Windows não conseguiu abrir '{jogo.name}'. Confira se o launcher "
+                "(Steam, Epic ou Ubisoft) está instalado."
+            )
+        logger.info("jogo aberto pelo launcher: %s", jogo.name)
+        return f"{jogo.name} aberto."
 
     def close_app(self, nome: str, forcar: bool = False) -> str:
         """Fecha um aplicativo aberto (pelo nome do app ou por uma palavra do titulo da janela).

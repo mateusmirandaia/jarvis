@@ -296,7 +296,7 @@ class Settings:
     audio_prebuffer_ms: int = 160
     # Com fone de ouvido, o microfone fica aberto enquanto ele fala: da para interromper.
     headphones: bool = False
-    # Visual da janela do orb forcado pelo .env (ex.: "reator"); vazio = usa a preferencia salva.
+    # Visual da janela do orb forcado pelo .env (ex.: "esfera"); vazio = usa a preferencia salva.
     visual: str = ""
     tool_timeout_s: float = 20.0
     # Depois que o senhor termina de falar: sem NADA do modelo nesse tempo = aviso de internet
